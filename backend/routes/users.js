@@ -1,0 +1,211 @@
+import express from 'express';
+import bcrypt from 'bcryptjs';
+import { db } from '../database/init.js';
+import { authenticateToken } from '../middleware/auth.js';
+
+const router = express.Router();
+
+async function getOrCreateAdminGroup(adminId) {
+  const admin = await db.get('SELECT group_id FROM users WHERE id = ?', [adminId]);
+  
+  if (admin && admin.group_id) {
+    return admin.group_id;
+  }
+
+  const groupResult = await db.run(
+    'INSERT INTO groups (name, admin_id) VALUES (?, ?)',
+    [`Группа админа ${adminId}`, adminId]
+  );
+  
+  const newGroupId = groupResult.lastID;
+  await db.run('UPDATE users SET group_id = ? WHERE id = ?', [newGroupId, adminId]);
+  
+  return newGroupId;
+}
+
+// Получить всех пользователей
+// Получить всех пользователей
+router.get('/', authenticateToken, async (req, res) => {
+  try {
+    if (!['superadmin', 'admin', 'manager'].includes(req.user.role)) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    let query = '';
+    let params = [];
+
+    if (req.user.role === 'superadmin') {
+      query = 'SELECT id, username, role, group_id, created_at FROM users WHERE id != ?';
+      params.push(req.user.id);
+
+      if (req.query.group_id) {
+        query += ' AND group_id = ?';
+        params.push(req.query.group_id);
+      }
+    } else if (req.user.role === 'admin') {
+      const groupId = await getOrCreateAdminGroup(req.user.id);
+      query = `
+        SELECT id, username, role, group_id, created_at 
+        FROM users 
+        WHERE role IN ('user', 'manager') 
+        AND group_id = ?
+      `;
+      params.push(groupId);
+    } else if (req.user.role === 'manager') {
+      const groupId = await getOrCreateAdminGroup(req.user.id);
+      query = `
+        SELECT id, username, role, group_id, created_at 
+        FROM users 
+        WHERE role = 'user' 
+        AND group_id = ?
+      `;
+      params.push(groupId);
+    }
+
+    query += ' ORDER BY created_at DESC';
+
+    const users = await db.all(query, params);
+    console.log('👥 Users query:', query, 'params:', params, 'result:', users.length);
+    res.json(users);
+  } catch (error) {
+    console.error('❌ Ошибка получения пользователей:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Создать пользователя
+router.post('/', authenticateToken, async (req, res) => {
+  try {
+    if (!['superadmin', 'admin'].includes(req.user.role)) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const { username, password, role, group_id } = req.body;
+    
+    if (!username || !password) {
+      return res.status(400).json({ error: 'Username and password are required' });
+    }
+
+    // Проверка прав на создание ролей
+    if (req.user.role === 'admin') {
+      if (!['user', 'manager'].includes(role)) {
+        return res.status(403).json({ error: 'Admin can only create user or manager roles' });
+      }
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    let targetGroupId = group_id;
+    
+    // Если суперадмин создает user — создаем для него новую группу
+    if (role === 'user' && req.user.role === 'superadmin') {
+      const groupResult = await db.run(
+        'INSERT INTO groups (name, admin_id) VALUES (?, NULL)',
+        [`Группа ${username}`]
+      );
+      targetGroupId = groupResult.lastID;
+    }
+    // Если админ создает пользователя — в свою группу
+    else if (req.user.role === 'admin') {
+      targetGroupId = await getOrCreateAdminGroup(req.user.id);
+    }
+
+    // Если суперадмин создает админа — создаем для него новую группу
+    let newAdminGroupId = null;
+    if (role === 'admin' && req.user.role === 'superadmin') {
+      const groupResult = await db.run(
+        'INSERT INTO groups (name, admin_id) VALUES (?, NULL)',
+        [`Группа ${username}`]
+      );
+      newAdminGroupId = groupResult.lastID;
+      targetGroupId = newAdminGroupId;
+    }
+
+    const result = await db.run(
+      'INSERT INTO users (username, password, role, group_id) VALUES (?, ?, ?, ?)',
+      [username, hashedPassword, role, targetGroupId]
+    );
+
+    if (role === 'admin' && newAdminGroupId) {
+      await db.run(
+        'UPDATE groups SET admin_id = ? WHERE id = ?',
+        [result.lastID, newAdminGroupId]
+      );
+    }
+
+    res.json({ 
+      id: result.lastID, 
+      username, 
+      role, 
+      group_id: targetGroupId 
+    });
+  } catch (error) {
+    console.error('❌ Ошибка создания пользователя:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Обновить пользователя
+router.put('/:id', authenticateToken, async (req, res) => {
+  try {
+    if (!['superadmin', 'admin'].includes(req.user.role)) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const { username, role, group_id } = req.body;
+    
+    // Админ не может назначать admin или superadmin
+    if (req.user.role === 'admin' && ['admin', 'superadmin'].includes(role)) {
+      return res.status(403).json({ error: 'Admin cannot assign admin or superadmin role' });
+    }
+
+    await db.run(
+      'UPDATE users SET username = ?, role = ?, group_id = ? WHERE id = ?',
+      [username, role, group_id, req.params.id]
+    );
+
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Сбросить пароль
+router.put('/:id/reset-password', authenticateToken, async (req, res) => {
+  try {
+    if (!['superadmin', 'admin'].includes(req.user.role)) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const { newPassword } = req.body;
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    
+    await db.run('UPDATE users SET password = ? WHERE id = ?', [hashedPassword, req.params.id]);
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Обновить настройки оповещений
+router.put('/:id/notifications', authenticateToken, async (req, res) => {
+  try {
+    // Пользователь может менять только свои настройки
+    if (req.user.id !== parseInt(req.params.id) && !['superadmin', 'admin'].includes(req.user.role)) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const { notification_time, notifications_enabled } = req.body;
+    
+    await db.run(
+      'UPDATE users SET notification_time = ?, notifications_enabled = ? WHERE id = ?',
+      [notification_time || '09:00', notifications_enabled ? 1 : 0, req.params.id]
+    );
+
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+export default router;
