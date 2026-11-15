@@ -2,6 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { Container, Form, Button, Row, Col } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
 import { kpiService } from '../services/api';
+import {
+  LuPencilLine,
+  LuChartColumn,  // было LuBarChart3
+  LuCheck,
+  LuSave,
+  LuRefreshCw,
+  LuClipboardList
+} from 'react-icons/lu';
 
 function KPIInput({ user }) {
   const [kpis, setKpis] = useState([]);
@@ -12,42 +20,36 @@ function KPIInput({ user }) {
   const navigate = useNavigate();
   const today = new Date().toISOString().split('T')[0];
 
-  useEffect(() => {
-    loadData();
-  }, []);
+  useEffect(() => { loadData(); }, []);
 
   const loadData = async () => {
-  try {
-    const kpiList = await kpiService.getAll();
-    setKpis(kpiList);
+    try {
+      const kpiList = await kpiService.getAll();
+      setKpis(kpiList);
 
-    // Загружаем значения по умолчанию (для кнопки "По умолчанию")
-    const defaultValues = await kpiService.getDefaults();
-    setDefaults(defaultValues);
+      const defaultValues = await kpiService.getDefaults();
+      setDefaults(defaultValues);
 
-    const newValues = {};
-    const newCompleted = {};
+      const newValues = {};
+      const newCompleted = {};
 
-    // Всегда начинаем с нулей
-    kpiList.forEach(kpi => {
-      newValues[kpi.id] = 0;
-      newCompleted[kpi.id] = false;
-    });
+      kpiList.forEach(kpi => {
+        newValues[kpi.id] = 0;
+        newCompleted[kpi.id] = false;
+      });
 
-    setValues(newValues);
-    setCompleted(newCompleted);
-  } catch (error) {
-    console.error('Error loading KPI data:', error);
-  } finally {
-    setLoading(false);
-  }
-};
+      setValues(newValues);
+      setCompleted(newCompleted);
+    } catch (error) {
+      console.error('Error loading KPI data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  // Функция применения значений по умолчанию
   const applyDefaults = () => {
     const newValues = {};
     const newCompleted = {};
-    
     kpis.forEach(kpi => {
       const defaultVal = defaults.find(d => d.kpi_id === kpi.id);
       if (kpi.type === 'number') {
@@ -56,44 +58,34 @@ function KPIInput({ user }) {
         newCompleted[kpi.id] = defaultVal ? Boolean(defaultVal.default_value) : false;
       }
     });
-    
     setValues(newValues);
     setCompleted(newCompleted);
   };
 
   const handleSave = async () => {
-  try {
-    for (const kpi of kpis) {
-      await kpiService.saveRecord({
-        kpi_id: kpi.id,
-        value: kpi.type === 'number' ? values[kpi.id] : null,
-        completed: kpi.type === 'boolean' ? (completed[kpi.id] ? 1 : 0) : null,
-        date: today
+    try {
+      for (const kpi of kpis) {
+        await kpiService.saveRecord({
+          kpi_id: kpi.id,
+          value: kpi.type === 'number' ? values[kpi.id] : null,
+          completed: kpi.type === 'boolean' ? (completed[kpi.id] ? 1 : 0) : null,
+          date: today
+        });
+      }
+      const resetValues = {};
+      const resetCompleted = {};
+      kpis.forEach(kpi => {
+        resetValues[kpi.id] = 0;
+        resetCompleted[kpi.id] = false;
       });
+      setValues(resetValues);
+      setCompleted(resetCompleted);
+      alert('✅ KPI успешно сохранены!');
+      setTimeout(() => navigate('/dashboard'), 500);
+    } catch (error) {
+      alert('❌ Ошибка при сохранении');
     }
-    
-    // Зануление инпутов после сохранения
-    const resetValues = {};
-    const resetCompleted = {};
-    kpis.forEach(kpi => {
-      resetValues[kpi.id] = 0;
-      resetCompleted[kpi.id] = false;
-    });
-    setValues(resetValues);
-    setCompleted(resetCompleted);
-
-    alert('✅ KPI успешно сохранены!');
-    
-    // Задержка для визуального обновления перед переходом
-    setTimeout(() => {
-      navigate('/dashboard');
-    }, 500);
-    
-  } catch (error) {
-    console.error(error);
-    alert('❌ Ошибка при сохранении');
-  }
-};
+  };
 
   if (loading) {
     return (
@@ -108,16 +100,13 @@ function KPIInput({ user }) {
   if (kpis.length === 0) {
     return (
       <Container className="fade-in">
-        <div className="glass-card" style={{ padding: '60px 40px', textAlign: 'center' }}>
-          <div className="icon-gradient mx-auto mb-4" style={{ width: '100px', height: '100px', fontSize: '3rem' }}>
-            📋
-          </div>
-          <h3 style={{ fontWeight: '600', marginBottom: '16px', color: '#333' }}>
-            KPI еще не созданы
+        <div className="glass-card glass-card-yellow" style={{ padding: '60px 40px', textAlign: 'center' }}>
+          <LuClipboardList style={{ fontSize: '4rem', color: 'var(--muted)', marginBottom: '16px' }} />
+          <h3 style={{ fontWeight: 700, marginBottom: '16px', textTransform: 'uppercase', fontSize: '1.1rem', letterSpacing: '0.05em' }}>
+            KPI ЕЩЁ НЕ СОЗДАНЫ
           </h3>
-          <p style={{ fontSize: '1.1rem', color: '#666', marginBottom: '32px' }}>
-            Администратор еще не создал показатели KPI.<br />
-            Пожалуйста, обратитесь к администратору или подождите.
+          <p style={{ fontSize: '1rem', color: 'var(--muted)', marginBottom: '32px' }}>
+            Администратор еще не создал показатели KPI.
           </p>
         </div>
       </Container>
@@ -126,36 +115,40 @@ function KPIInput({ user }) {
 
   return (
     <Container className="fade-in">
-      <h2 className="page-title">✏️ Ввод KPI за {today}</h2>
-      
       <Row>
         {kpis.map(kpi => (
           <Col key={kpi.id} md={6} lg={4} className="mb-4">
             <div className="glass-card" style={{ padding: '24px', height: '100%' }}>
               <div className="d-flex align-items-center mb-3">
-                <div className="icon-gradient me-3" style={{ width: '48px', height: '48px' }}>
-                  {kpi.type === 'number' ? '📊' : '✓'}
+                <div style={{
+                  width: '48px', height: '48px',
+                  background: 'linear-gradient(135deg, var(--blue), var(--violet))',
+                  borderRadius: '12px',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  color: '#fff', fontSize: '1.3rem', marginRight: '12px'
+                }}>
+                  { kpi.type === 'number' ? <LuChartColumn /> : <LuCheck /> }
                 </div>
                 <div>
-                  <h5 style={{ fontWeight: '600', marginBottom: '4px' }}>{kpi.name}</h5>
-                  <small style={{ color: '#667eea', fontWeight: '500' }}>
-                    Коэффициент: {kpi.coefficient}
+                  <h5 style={{ fontWeight: 700, marginBottom: '4px', fontSize: '1rem' }}>{kpi.name}</h5>
+                  <small style={{ color: 'var(--blue)', fontWeight: 600, textTransform: 'uppercase', fontSize: '0.7rem', letterSpacing: '0.05em' }}>
+                    КОЭФФИЦИЕНТ: {kpi.coefficient}
                   </small>
                 </div>
               </div>
-              
+
               {kpi.type === 'number' ? (
                 <Form.Group>
-                  <Form.Label style={{ fontWeight: '500' }}>
-                    Значение: <span style={{ color: '#667eea', fontWeight: '700' }}>{values[kpi.id] || 0}</span>
+                  <Form.Label style={{ fontWeight: 600, textTransform: 'uppercase', fontSize: '0.8rem', letterSpacing: '0.04em' }}>
+                    ЗНАЧЕНИЕ: <span style={{ color: 'var(--blue)', fontWeight: 700 }}>{values[kpi.id] || 0}</span>
                   </Form.Label>
                   <Form.Range
                     min={0}
                     max={kpi.max_value || 100}
                     value={values[kpi.id] || 0}
-                    onChange={(e) => setValues({...values, [kpi.id]: parseFloat(e.target.value)})}
+                    onChange={(e) => setValues({ ...values, [kpi.id]: parseFloat(e.target.value) })}
                   />
-                  <div className="d-flex justify-content-between" style={{ fontSize: '0.85rem', color: '#999' }}>
+                  <div className="d-flex justify-content-between" style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
                     <span>0</span>
                     <span>{kpi.max_value || 100}</span>
                   </div>
@@ -163,10 +156,10 @@ function KPIInput({ user }) {
               ) : (
                 <Form.Check
                   type="switch"
-                  label="Выполнено"
+                  label="ВЫПОЛНЕНО"
                   checked={completed[kpi.id] || false}
-                  onChange={(e) => setCompleted({...completed, [kpi.id]: e.target.checked})}
-                  style={{ fontSize: '1.1rem', marginTop: '10px' }}
+                  onChange={(e) => setCompleted({ ...completed, [kpi.id]: e.target.checked })}
+                  style={{ fontSize: '0.9rem', textTransform: 'uppercase', fontWeight: 600, marginTop: '10px' }}
                 />
               )}
             </div>
@@ -175,35 +168,25 @@ function KPIInput({ user }) {
       </Row>
 
       <div className="d-flex gap-3 justify-content-center mt-4 mb-5 flex-wrap">
-  <Button 
-    variant="gradient"
-    className="btn-gradient btn-neon-glow"
-    onClick={applyDefaults}
-    style={{ 
-      padding: '16px 56px', 
-      fontSize: '1.15rem', 
-      fontWeight: '600',
-      letterSpacing: '0.5px',
-      minWidth: '220px'
-    }}
-  >
-    🔄 По умолчанию
-  </Button>
-  <Button 
-    variant="gradient" 
-    className="btn-gradient btn-neon-glow"
-    onClick={handleSave}
-    style={{ 
-      padding: '16px 56px', 
-      fontSize: '1.15rem', 
-      fontWeight: '600', 
-      letterSpacing: '0.5px',
-      minWidth: '220px'
-    }}
-  >
-    💾 Сохранить KPI
-  </Button>
-</div>
+        <Button
+          variant="outline-gradient"
+          className="btn-outline-gradient"
+          onClick={applyDefaults}
+          style={{ padding: '14px 32px', fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '8px' }}
+        >
+          <LuRefreshCw />
+          ПО УМОЛЧАНИЮ
+        </Button>
+        <Button
+          variant="gradient"
+          className="btn-gradient btn-neon-glow"
+          onClick={handleSave}
+          style={{ padding: '14px 48px', fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '8px' }}
+        >
+          <LuSave />
+          СОХРАНИТЬ KPI
+        </Button>
+      </div>
     </Container>
   );
 }

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Container, Row, Col, Table, Badge, Nav } from 'react-bootstrap';
+import { Container, Row, Col, Table, Badge } from 'react-bootstrap';
 import { kpiService } from '../services/api';
-
+import { LuChartColumn, LuUser, LuCrown, LuTrophy, LuMedal, LuAward } from 'react-icons/lu';
 function Dashboard({ user }) {
   const [groups, setGroups] = useState([]);
   const [selectedGroupId, setSelectedGroupId] = useState(null);
@@ -9,50 +9,35 @@ function Dashboard({ user }) {
   const [ranking, setRanking] = useState([]);
   const [recommendations, setRecommendations] = useState([]);
   const [loading, setLoading] = useState(false);
-  
   const today = new Date().toISOString().split('T')[0];
 
-  // 1. Загружаем список групп ОДИН раз при монтировании
   useEffect(() => {
     if (user.role === 'superadmin') {
       (async () => {
         try {
           const data = await kpiService.getGroupsRanking();
-          console.log('📋 Группы загружены:', data);
           setGroups(data);
-          
-          // По умолчанию выбираем первую группу
           if (data.length > 0) {
             const first = data[0];
             setSelectedGroupId(first.id);
             setIsMyGroup(first.is_my || false);
           }
         } catch (error) {
-          console.error('❌ Error loading groups:', error);
+          console.error('Error loading groups:', error);
         }
       })();
     } else {
-      // Для обычных пользователей загружаем рейтинг сразу
       loadRankingForUser();
     }
   }, [user.role, user.id]);
 
-  // 2. Загружаем рейтинг КАЖДЫЙ РАЗ когда меняется выбранная группа
   useEffect(() => {
     if (user.role === 'superadmin' && selectedGroupId !== null) {
-      console.log('🔄 Загружаем рейтинг для группы:', {
-        groupId: selectedGroupId,
-        isMyGroup,
-        date: today
-      });
-      
+      setLoading(true);
       (async () => {
-        setLoading(true);
         try {
           const data = await kpiService.getRankingByGroup(today, selectedGroupId, isMyGroup);
-          console.log('✅ Рейтинг получен:', data);
           setRanking(data);
-          
           const position = data.findIndex(r => r.id === user.id);
           if (position > 0) {
             const prevUser = data[position - 1];
@@ -65,7 +50,7 @@ function Dashboard({ user }) {
             setRecommendations([]);
           }
         } catch (error) {
-          console.error('❌ Error loading ranking:', error);
+          console.error('Error loading ranking:', error);
           setRanking([]);
         } finally {
           setLoading(false);
@@ -74,12 +59,10 @@ function Dashboard({ user }) {
     }
   }, [selectedGroupId, isMyGroup, user.role, user.id]);
 
-  // Загрузка рейтинга для обычного пользователя (не суперадмина)
   const loadRankingForUser = async () => {
     try {
       const data = await kpiService.getRanking(today);
       setRanking(data);
-      
       const position = data.findIndex(r => r.id === user.id);
       if (position > 0) {
         const prevUser = data[position - 1];
@@ -92,87 +75,98 @@ function Dashboard({ user }) {
         setRecommendations([]);
       }
     } catch (error) {
-      console.error('❌ Error loading ranking:', error);
+      console.error('Error loading ranking:', error);
     }
   };
 
   const handleSelectGroup = (group) => {
-    console.log('👆 Клик по группе:', group);
     setSelectedGroupId(group.id);
     setIsMyGroup(group.is_my || false);
   };
 
   const getRoleBadge = (role) => {
     const roleConfig = {
-      superadmin: { label: 'СА', color: '#FFD700' },
-      admin: { label: 'АДМ', color: '#9C27B0' },
-      manager: { label: 'МЕН', color: '#2196F3' },
-      user: { label: 'ПОЛ', color: '#4CAF50' }
+      superadmin: { label: 'СА', color: '#FFD700', icon: <LuCrown /> },
+      admin: { label: 'АДМ', color: '#9C27B0', icon: <LuMedal /> },
+      manager: { label: 'МЕН', color: '#2196F3', icon: <LuAward /> },
+      user: { label: 'ПОЛ', color: '#4CAF50', icon: <LuUser /> }
     };
     const config = roleConfig[role] || roleConfig.user;
     return (
-      <Badge 
+      <Badge
         className="ms-2 role-badge"
-        style={{ 
+        style={{
           background: config.color,
           fontSize: '0.7rem',
           padding: '4px 8px',
-          borderRadius: '8px'
+          borderRadius: '8px',
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '4px'
         }}
       >
+        <span style={{ fontSize: '0.75rem' }}>{config.icon}</span>
         {config.label}
       </Badge>
     );
   };
 
+  const getPlaceIcon = (idx) => {
+    if (idx === 0) return <LuTrophy style={{ color: '#FFD700' }} />;
+    if (idx === 1) return <LuMedal style={{ color: '#C0C0C0' }} />;
+    if (idx === 2) return <LuAward style={{ color: '#CD7F32' }} />;
+    return null;
+  };
+
   return (
     <Container className="fade-in">
-      <h2 className="page-title">📊 Рейтинг пользователей</h2>
-      
       {user.role === 'superadmin' && groups.length > 0 && (
         <div className="glass-card mb-4" style={{ padding: '16px' }}>
-          <Nav variant="pills" className="flex-wrap gap-2">
+          <div className="d-flex flex-wrap gap-2">
             {groups.map(group => {
               const isActive = (group.is_my && isMyGroup) || (!group.is_my && selectedGroupId === group.id);
               return (
-                <Nav.Item key={group.id}>
-                  <Nav.Link
-                    active={isActive}
-                    onClick={() => handleSelectGroup(group)}
-                    style={{
-                      background: isActive
-                        ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
-                        : 'rgba(102, 126, 234, 0.1)',
-                      color: isActive ? 'white' : '#667eea',
-                      borderRadius: '12px',
-                      padding: '8px 16px',
-                      fontWeight: '500',
-                      fontSize: '0.9rem',
-                      cursor: 'pointer',
-                      border: 'none'
-                    }}
-                  >
-                    {group.name}
-                    <Badge 
-                      bg="secondary" 
-                      className="ms-2"
-                      style={{ fontSize: '0.7rem' }}
-                    >
-                      {group.user_count || 0}
-                    </Badge>
-                  </Nav.Link>
-                </Nav.Item>
+                <button
+                  key={group.id}
+                  onClick={() => handleSelectGroup(group)}
+                  style={{
+                    background: isActive
+                      ? 'linear-gradient(135deg, var(--blue), var(--violet))'
+                      : 'rgba(37, 99, 235, 0.08)',
+                    color: isActive ? '#fff' : 'var(--blue)',
+                    border: 'none',
+                    borderRadius: '12px',
+                    padding: '10px 16px',
+                    fontWeight: 700,
+                    fontSize: '0.85rem',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    transition: 'transform 0.2s'
+                  }}
+                >
+                  {group.is_my ? <LuCrown /> : <LuChartColumn />}
+                  {group.name}
+                  <Badge bg={isActive ? 'light' : 'secondary'} style={{ fontSize: '0.7rem' }}>
+                    {group.user_count || 0}
+                  </Badge>
+                </button>
               );
             })}
-          </Nav>
+          </div>
         </div>
       )}
-      
+
       {recommendations.length > 0 && (
-        <div className="alert-custom alert-info mb-4">
-          <h5 style={{ fontWeight: '600', marginBottom: '12px' }}>💡 Рекомендации:</h5>
+        <div className="glass-card glass-card-yellow mb-4" style={{ padding: '16px 20px' }}>
+          <div style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: '0.85rem', letterSpacing: '0.05em', marginBottom: '8px' }}>
+            💡 РЕКОМЕНДАЦИИ
+          </div>
           {recommendations.map((rec, idx) => (
-            <div key={idx} style={{ fontSize: '1rem' }}>• {rec}</div>
+            <div key={idx} style={{ fontSize: '0.95rem' }}>• {rec}</div>
           ))}
         </div>
       )}
@@ -188,7 +182,7 @@ function Dashboard({ user }) {
               </div>
             ) : ranking.length === 0 ? (
               <div className="text-center py-5">
-                <p style={{ color: '#666', fontSize: '1.1rem' }}>
+                <p style={{ color: 'var(--muted)', fontSize: '1.1rem' }}>
                   {user.role === 'superadmin' ? 'В этой группе пока нет пользователей' : 'Рейтинг пока пуст'}
                 </p>
               </div>
@@ -196,36 +190,42 @@ function Dashboard({ user }) {
               <Table responsive hover className="mb-0 ranking-table">
                 <thead>
                   <tr>
-                    <th className="ranking-th">Место</th>
-                    <th className="ranking-th">Пользователь</th>
-                    <th className="ranking-th">Очки</th>
+                    <th className="ranking-th">МЕСТО</th>
+                    <th className="ranking-th">ПОЛЬЗОВАТЕЛЬ</th>
+                    <th className="ranking-th">ОЧКИ</th>
                   </tr>
                 </thead>
                 <tbody>
                   {ranking.map((item, idx) => (
-                    <tr 
-                      key={item.id} 
-                      style={{ 
-                        background: item.id === user.id ? 'rgba(102, 126, 234, 0.1)' : 'transparent'
+                    <tr
+                      key={item.id}
+                      style={{
+                        background: item.id === user.id ? 'rgba(37, 99, 235, 0.08)' : 'transparent'
                       }}
                     >
                       <td className="ranking-td">
-                        <Badge 
-                          style={{ 
-                            background: idx === 0 ? 'linear-gradient(135deg, #FFD700 0%, #FFA500 100%)' :
-                                       idx === 1 ? 'linear-gradient(135deg, #C0C0C0 0%, #808080 100%)' :
-                                       idx === 2 ? 'linear-gradient(135deg, #CD7F32 0%, #8B4513 100%)' :
-                                       'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
-                          }}
-                        >
-                          {idx + 1}
-                        </Badge>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          {getPlaceIcon(idx)}
+                          <Badge
+                            style={{
+                              background: idx === 0 ? 'linear-gradient(135deg, #FFD700, #FFA500)' :
+                                idx === 1 ? 'linear-gradient(135deg, #C0C0C0, #808080)' :
+                                  idx === 2 ? 'linear-gradient(135deg, #CD7F32, #8B4513)' :
+                                    'linear-gradient(135deg, var(--blue), var(--violet))',
+                              padding: '6px 12px',
+                              borderRadius: '10px',
+                              fontWeight: 700
+                            }}
+                          >
+                            {idx + 1}
+                          </Badge>
+                        </div>
                       </td>
                       <td className="ranking-td ranking-user-cell">
                         <div className="ranking-user-info">
                           <span className="ranking-username">{item.username}</span>
                           {item.id === user.id && (
-                            <Badge bg="primary" className="ms-2 ranking-you-badge">Вы</Badge>
+                            <Badge bg="primary" className="ms-2 ranking-you-badge">ВЫ</Badge>
                           )}
                           {getRoleBadge(item.role)}
                         </div>

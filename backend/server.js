@@ -9,7 +9,7 @@ import reportRoutes from './routes/reports.js';
 import groupRoutes from './routes/groups.js'; // Новый роут
 import { initDatabase } from './database/init.js';
 import { startScheduler } from './services/scheduler.js';
-
+import notificationRoutes from './routes/notifications.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
@@ -18,6 +18,7 @@ const PORT = process.env.PORT || 5000;
 
 app.use(cors());
 app.use(express.json());
+app.use('/api/notifications', notificationRoutes);
 
 // Инициализация базы данных
 initDatabase();

@@ -2,6 +2,18 @@ import React, { useState, useEffect, useContext } from 'react';
 import { Container, Form, Button, Row, Col } from 'react-bootstrap';
 import { ThemeContext } from '../context/ThemeContext';
 import { authService, kpiService } from '../services/api';
+import {
+  LuSettings,
+  LuChartColumn,  // было LuBarChart3
+  LuMoon,
+  LuSun,
+  LuSwords,
+  LuBell,
+  LuBellOff,
+  LuUser,
+  LuSave,
+  LuLightbulb
+} from 'react-icons/lu';
 
 function Profile({ user }) {
   const { theme, toggleTheme } = useContext(ThemeContext);
@@ -28,7 +40,7 @@ function Profile({ user }) {
       });
       setDefaults(newDefaults);
     } catch (error) {
-      console.error('❌ Error loading profile data:', error);
+      console.error('Error loading profile data:', error);
       setKpis([]);
     } finally {
       setLoading(false);
@@ -46,27 +58,22 @@ function Profile({ user }) {
     setCompetitionMode(enabled);
   };
 
-  // При изменении времени — автоматически выключаем оповещения (без алерта)
   const handleTimeChange = async (newTime) => {
     setNotificationTime(newTime);
-    
-    // Если оповещения были включены — выключаем их автоматически
     if (notificationsEnabled) {
       setNotificationsEnabled(false);
       try {
         await authService.updateNotifications(newTime, false);
       } catch (error) {
-        console.error('❌ Error updating notifications:', error);
+        console.error('Error updating notifications:', error);
       }
     }
   };
 
-  // Ручное переключение ползунка — с алертом
   const handleToggleNotifications = async (enabled) => {
     try {
       await authService.updateNotifications(notificationTime, enabled);
       setNotificationsEnabled(enabled);
-      
       if (enabled) {
         alert(`✅ Оповещения включены на ${notificationTime}`);
       } else {
@@ -102,36 +109,48 @@ function Profile({ user }) {
 
   return (
     <Container className="fade-in">
-      <h2 className="page-title">👤 Личный кабинет</h2>
-
       <Row>
         <Col md={6} className="mb-4">
-          <div className="glass-card" style={{ padding: '24px', height: '100%' }}>
-            <h4 style={{ fontWeight: '600', marginBottom: '24px' }}>⚙️ Настройки</h4>
-            
+          <div className="glass-card glass-card-blue" style={{ padding: '24px', height: '100%' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '24px' }}>
+              <LuSettings style={{ fontSize: '1.5rem', color: 'var(--blue)' }} />
+              <h4 style={{ fontWeight: 700, marginBottom: 0, textTransform: 'uppercase', fontSize: '0.9rem', letterSpacing: '0.05em' }}>
+                НАСТРОЙКИ
+              </h4>
+            </div>
+
             <Form.Group className="mb-4">
               <Form.Check
                 type="switch"
-                label="Темная тема"
+                label={
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '8px', textTransform: 'uppercase', fontSize: '0.85rem', fontWeight: 600 }}>
+                    {theme === 'light' ? <LuMoon /> : <LuSun />}
+                    {theme === 'light' ? 'ТЁМНАЯ ТЕМА' : 'СВЕТЛАЯ ТЕМА'}
+                  </span>
+                }
                 checked={theme === 'dark'}
                 onChange={handleThemeChange}
-                style={{ fontSize: '1.1rem' }}
               />
             </Form.Group>
 
             <Form.Group className="mb-4">
               <Form.Check
                 type="switch"
-                label="Режим соревнований"
+                label={
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '8px', textTransform: 'uppercase', fontSize: '0.85rem', fontWeight: 600 }}>
+                    <LuSwords />
+                    РЕЖИМ СОРЕВНОВАНИЙ
+                  </span>
+                }
                 checked={competitionMode}
                 onChange={(e) => handleCompetitionModeChange(e.target.checked)}
-                style={{ fontSize: '1.1rem' }}
               />
             </Form.Group>
 
             <Form.Group className="mb-4">
-              <Form.Label style={{ fontWeight: '500', marginBottom: '8px', display: 'block' }}>
-                ⏰ Время оповещения
+              <Form.Label style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: '0.85rem', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                <LuBell />
+                ВРЕМЯ ОПОВЕЩЕНИЯ
               </Form.Label>
               <Form.Control
                 type="time"
@@ -141,53 +160,70 @@ function Profile({ user }) {
               />
               <Form.Check
                 type="switch"
-                label="Включить оповещения"
+                label={
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '8px', textTransform: 'uppercase', fontSize: '0.85rem', fontWeight: 600 }}>
+                    {notificationsEnabled ? <LuBell /> : <LuBellOff />}
+                    {notificationsEnabled ? 'ВКЛЮЧИТЬ ОПОВЕЩЕНИЯ' : 'ВЫКЛЮЧИТЬ ОПОВЕЩЕНИЯ'}
+                  </span>
+                }
                 checked={notificationsEnabled}
                 onChange={(e) => handleToggleNotifications(e.target.checked)}
-                style={{ fontSize: '1rem' }}
               />
-              <small style={{ color: '#888', fontSize: '0.85rem', marginTop: '6px', display: 'block' }}>
-                {notificationsEnabled 
-                  ? `✓ Оповещения активны на ${notificationTime}` 
+              <small style={{ color: 'var(--muted)', fontSize: '0.8rem', marginTop: '6px', display: 'block' }}>
+                {notificationsEnabled
+                  ? `✓ Оповещения активны на ${notificationTime}`
                   : 'Оповещения выключены'}
               </small>
             </Form.Group>
 
-            <div className="mt-4 p-3" style={{ 
-              background: 'rgba(102, 126, 234, 0.1)',
+            <div className="mt-4 p-3" style={{
+              background: 'rgba(37, 99, 235, 0.08)',
               borderRadius: '16px'
             }}>
-              <h6 style={{ fontWeight: '600', marginBottom: '8px' }}>👤 Информация</h6>
-              <p className="mb-1"><strong>Логин:</strong> {user.username}</p>
-              <p className="mb-0"><strong>Роль:</strong> {user.role}</p>
+              <h6 style={{ fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase', fontSize: '0.8rem', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <LuUser />
+                ИНФОРМАЦИЯ
+              </h6>
+              <p className="mb-1" style={{ fontSize: '0.9rem' }}><strong>ЛОГИН:</strong> {user.username}</p>
+              <p className="mb-0" style={{ fontSize: '0.9rem' }}><strong>РОЛЬ:</strong> {user.role}</p>
             </div>
           </div>
         </Col>
 
         <Col md={6} className="mb-4">
-          <div className="glass-card" style={{ padding: '24px', height: '100%' }}>
-            <h4 style={{ fontWeight: '600', marginBottom: '24px' }}>📊 Значения по умолчанию</h4>
-            
-            <div className="mb-4 p-3" style={{ 
-              background: theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(102, 126, 234, 0.08)',
+          <div className="glass-card glass-card-green" style={{ padding: '24px', height: '100%' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
+  <LuChartColumn style={{ fontSize: '1.5rem', color: 'var(--green)' }} />
+  <h4 style={{ fontWeight: 700, marginBottom: 0, textTransform: 'uppercase', fontSize: '0.9rem', letterSpacing: '0.05em' }}>
+    ЗНАЧЕНИЯ ПО УМОЛЧАНИЮ
+  </h4>
+</div>
+
+            <div className="mb-4 p-3" style={{
+              background: 'rgba(16, 185, 129, 0.08)',
               borderRadius: '12px',
-              border: `1px solid ${theme === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(102, 126, 234, 0.15)'}`
+              border: '1px solid rgba(16, 185, 129, 0.2)'
             }}>
-              <p style={{ 
-                margin: 0, 
-                color: theme === 'dark' ? 'rgba(255, 255, 255, 0.85)' : '#555',
-                fontSize: '0.9rem',
-                lineHeight: '1.5'
+              <p style={{
+                margin: 0,
+                color: 'var(--muted)',
+                fontSize: '0.85rem',
+                lineHeight: '1.5',
+                display: 'flex',
+                gap: '8px'
               }}>
-                <strong>💡 Как это работает:</strong> Здесь вы можете установить значения по умолчанию для ваших KPI. 
-                Это то количество, которое вы считаете своим стандартом выполнения на 100% (например, 20 страниц книги или 1 час спорта). 
-                Эти значения будут автоматически подставляться на странице ввода, чтобы вам не приходилось настраивать ползунки каждый день.
+                <LuLightbulb style={{ color: 'var(--green)', flexShrink: 0, marginTop: '2px' }} />
+                <span>
+                  <strong>КАК ЭТО РАБОТАЕТ:</strong> Здесь вы можете установить значения по умолчанию для ваших KPI.
+                  Это то количество, которое вы считаете своим стандартом выполнения на 100% (например, 20 страниц книги или 1 час спорта).
+                  Эти значения будут автоматически подставляться на странице ввода, чтобы вам не приходилось настраивать ползунки каждый день.
+                </span>
               </p>
             </div>
 
             {kpis.length === 0 ? (
               <div className="text-center py-4">
-                <p style={{ color: '#666', fontSize: '1rem' }}>
+                <p style={{ color: 'var(--muted)', fontSize: '1rem' }}>
                   KPI еще не созданы администратором
                 </p>
               </div>
@@ -195,36 +231,40 @@ function Profile({ user }) {
               <>
                 {kpis.map(kpi => (
                   <Form.Group key={kpi.id} className="mb-3">
-                    <Form.Label style={{ fontWeight: '500' }}>{kpi.name}</Form.Label>
+                    <Form.Label style={{ fontWeight: 600, textTransform: 'uppercase', fontSize: '0.8rem', letterSpacing: '0.04em' }}>
+                      {kpi.name}
+                    </Form.Label>
                     {kpi.type === 'number' ? (
                       <>
                         <Form.Range
                           min={0}
                           max={kpi.max_value || 100}
                           value={defaults[kpi.id] || 0}
-                          onChange={(e) => setDefaults({...defaults, [kpi.id]: parseFloat(e.target.value)})}
+                          onChange={(e) => setDefaults({ ...defaults, [kpi.id]: parseFloat(e.target.value) })}
                         />
-                        <div className="text-end" style={{ fontSize: '0.9rem', color: '#667eea', fontWeight: '600' }}>
+                        <div className="text-end" style={{ fontSize: '0.9rem', color: 'var(--blue)', fontWeight: 700 }}>
                           {defaults[kpi.id] || 0}
                         </div>
                       </>
                     ) : (
                       <Form.Check
                         type="switch"
-                        label="Выполнено"
+                        label="ВЫПОЛНЕНО"
                         checked={defaults[kpi.id] || false}
-                        onChange={(e) => setDefaults({...defaults, [kpi.id]: e.target.checked ? 1 : 0})}
+                        onChange={(e) => setDefaults({ ...defaults, [kpi.id]: e.target.checked ? 1 : 0 })}
                       />
                     )}
                   </Form.Group>
                 ))}
 
-                <Button 
+                <Button
                   variant="gradient"
                   className="btn-gradient w-100 mt-3"
                   onClick={handleSaveDefaults}
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
                 >
-                  💾 Сохранить значения
+                  <LuSave />
+                  СОХРАНИТЬ ЗНАЧЕНИЯ
                 </Button>
               </>
             )}
