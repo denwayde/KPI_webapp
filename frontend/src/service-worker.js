@@ -1,5 +1,5 @@
 /* eslint-disable no-restricted-globals */
-
+import { precacheAndRoute } from 'workbox-precaching';
 const CACHE_NAME = 'kpi-app-cache-v1';
 const urlsToCache = [
   '/',
@@ -45,3 +45,4 @@ self.addEventListener('activate', (event) => {
     })
   );
 });
+   precacheAndRoute(self.__WB_MANIFEST);

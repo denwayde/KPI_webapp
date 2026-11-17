@@ -28,7 +28,8 @@ function Login({ onLogin }) {
   };
 
   return (
-    <Container className="d-flex justify-content-center align-items-center" style={{ minHeight: '100vh' }}>
+    <div className="login-wrapper">
+      <Container className="login-container">
       <div className="glass-card fade-in" style={{ width: '100%', maxWidth: '450px', padding: '40px' }}>
         <div className="text-center mb-4">
           <div className="icon-gradient mx-auto mb-3" style={{ width: '80px', height: '80px', fontSize: '2rem' }}>
@@ -109,6 +110,7 @@ function Login({ onLogin }) {
         </Form>
       </div>
     </Container>
+ </div>   
   );
 }
 

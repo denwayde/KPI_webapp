@@ -439,7 +439,137 @@ body {
   letter-spacing: normal;
 }
 
+/* Страница логина — центрирование без отступов под шапку/панель */
+.app-content-login {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 
+.app-content-login > * {
+  width: 100%;
+}
+
+.notif-panel {
+  position: absolute;
+  top: 46px;
+  right: 0;
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  max-height: 420px;
+  overflow-y: auto;
+  background: var(--card-bg);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--card-border);
+  border-radius: 20px;
+  box-shadow: 0 20px 50px var(--shadow);
+  z-index: 95;
+  color: var(--ink);
+}
+/* Страница логина — без отступов под шапку/панель */
+.app-content-login {
+  padding: 0 !important;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.login-wrapper {
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.login-container {
+  max-width: 450px;
+  width: 100%;
+}
+/* Баннер установки PWA */
+.install-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(3px);
+  z-index: 94;
+}
+
+.install-banner {
+  position: fixed;
+  top: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100vw - 24px);
+  max-width: 360px;
+  z-index: 96;
+  animation: installSlide 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Гарантированное центрирование логина, игнорирует все padding */
+.login-fullscreen-wrapper {
+  min-height: 100vh;
+  width: 100vw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  padding: 15px;
+  box-sizing: border-box;
+}
+
+.login-fullscreen-wrapper > div {
+  width: 100%;
+  max-width: 450px;
+}
+/* На мобильных — почти на всю ширину */
+@media (max-width: 480px) {
+  .login-fullscreen-wrapper {
+    padding: 12px;
+  }
+  .login-fullscreen-wrapper > div {
+    max-width: 100%;
+  }
+}
+.install-backdrop {
+  position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); backdrop-filter: blur(4px); z-index: 100;
+}
+.install-panel-fixed {
+  position: fixed;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: calc(100vw - 32px);
+  max-width: 400px;
+  z-index: 101;
+  animation: popIn 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes popIn {
+  from { opacity: 0; transform: translate(-50%, -45%) scale(0.95); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+@keyframes installSlide {
+  from { opacity: 0; transform: translate(-50%, -16px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}
+/* На мобильном — панель по центру экрана, а не прилипла к колокольчику */
+@media (max-width: 768px) {
+  .notif-panel {
+    position: fixed;
+    top: 64px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: calc(100vw - 24px);
+    max-width: 360px;
+  }
+}
 /* ===== Адаптив ===== */
 @media (min-width: 992px) {
   .tabbar { display: none !important; }
