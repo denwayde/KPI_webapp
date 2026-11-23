@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Container, Row, Col, Table, Badge } from 'react-bootstrap';
 import { kpiService } from '../services/api';
 import { LuChartColumn, LuUser, LuCrown, LuTrophy, LuMedal, LuAward } from 'react-icons/lu';
+
 function Dashboard({ user }) {
   const [groups, setGroups] = useState([]);
   const [selectedGroupId, setSelectedGroupId] = useState(null);
@@ -9,8 +10,41 @@ function Dashboard({ user }) {
   const [ranking, setRanking] = useState([]);
   const [recommendations, setRecommendations] = useState([]);
   const [loading, setLoading] = useState(false);
-  const today = new Date().toISOString().split('T')[0];
+  
+  // Добавляем состояние-триггер для принудительного обновления
+  const [refreshKey, setRefreshKey] = useState(0);
 
+  // Функция загрузки рейтинга для обычных пользователей
+  const loadRankingForUser = async () => {
+    try {
+      setLoading(true);
+      setRanking([]); // Очищаем старые данные
+      
+      const currentToday = new Date().toISOString().split('T')[0];
+      // Уникальный timestamp гарантирует свежий запрос
+      const data = await kpiService.getRanking(`${currentToday}&t=${Date.now()}`);
+      
+      setRanking(data);
+      
+      const position = data.findIndex(r => r.id === user.id);
+      if (position > 0) {
+        const prevUser = data[position - 1];
+        const currentUser = data[position];
+        const scoreDiff = prevUser.total_score - currentUser.total_score;
+        setRecommendations([
+          `Вам нужно набрать еще ${scoreDiff.toFixed(2)} очков, чтобы догнать ${prevUser.username}`
+        ]);
+      } else {
+        setRecommendations([]);
+      }
+    } catch (error) {
+      console.error('Error loading ranking:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Загрузка при монтировании или смене роли/ключа обновления
   useEffect(() => {
     if (user.role === 'superadmin') {
       (async () => {
@@ -29,15 +63,22 @@ function Dashboard({ user }) {
     } else {
       loadRankingForUser();
     }
-  }, [user.role, user.id]);
+  }, [user.role, user.id, refreshKey]); // <-- ВАЖНО: добавили refreshKey в зависимости
 
+  // Загрузка рейтинга группы для суперадмина
   useEffect(() => {
     if (user.role === 'superadmin' && selectedGroupId !== null) {
       setLoading(true);
       (async () => {
         try {
-          const data = await kpiService.getRankingByGroup(today, selectedGroupId, isMyGroup);
+          const currentToday = new Date().toISOString().split('T')[0];
+          const data = await kpiService.getRankingByGroup(
+            `${currentToday}&t=${Date.now()}`, 
+            selectedGroupId, 
+            isMyGroup
+          );
           setRanking(data);
+          
           const position = data.findIndex(r => r.id === user.id);
           if (position > 0) {
             const prevUser = data[position - 1];
@@ -50,34 +91,14 @@ function Dashboard({ user }) {
             setRecommendations([]);
           }
         } catch (error) {
-          console.error('Error loading ranking:', error);
+          console.error('Error loading ranking by group:', error);
           setRanking([]);
         } finally {
           setLoading(false);
         }
       })();
     }
-  }, [selectedGroupId, isMyGroup, user.role, user.id]);
-
-  const loadRankingForUser = async () => {
-    try {
-      const data = await kpiService.getRanking(today);
-      setRanking(data);
-      const position = data.findIndex(r => r.id === user.id);
-      if (position > 0) {
-        const prevUser = data[position - 1];
-        const currentUser = data[position];
-        const scoreDiff = prevUser.total_score - currentUser.total_score;
-        setRecommendations([
-          `Вам нужно набрать еще ${scoreDiff.toFixed(2)} очков, чтобы догнать ${prevUser.username}`
-        ]);
-      } else {
-        setRecommendations([]);
-      }
-    } catch (error) {
-      console.error('Error loading ranking:', error);
-    }
-  };
+  }, [selectedGroupId, isMyGroup, user.role, user.id, refreshKey]); // <-- И здесь тоже
 
   const handleSelectGroup = (group) => {
     setSelectedGroupId(group.id);
@@ -93,18 +114,10 @@ function Dashboard({ user }) {
     };
     const config = roleConfig[role] || roleConfig.user;
     return (
-      <Badge
-        className="ms-2 role-badge"
-        style={{
-          background: config.color,
-          fontSize: '0.7rem',
-          padding: '4px 8px',
-          borderRadius: '8px',
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '4px'
-        }}
-      >
+      <Badge className="ms-2 role-badge" style={{
+        background: config.color, fontSize: '0.7rem', padding: '4px 8px',
+        borderRadius: '8px', display: 'inline-flex', alignItems: 'center', gap: '4px'
+      }}>
         <span style={{ fontSize: '0.75rem' }}>{config.icon}</span>
         {config.label}
       </Badge>
@@ -126,28 +139,13 @@ function Dashboard({ user }) {
             {groups.map(group => {
               const isActive = (group.is_my && isMyGroup) || (!group.is_my && selectedGroupId === group.id);
               return (
-                <button
-                  key={group.id}
-                  onClick={() => handleSelectGroup(group)}
-                  style={{
-                    background: isActive
-                      ? 'linear-gradient(135deg, var(--blue), var(--violet))'
-                      : 'rgba(37, 99, 235, 0.08)',
-                    color: isActive ? '#fff' : 'var(--blue)',
-                    border: 'none',
-                    borderRadius: '12px',
-                    padding: '10px 16px',
-                    fontWeight: 700,
-                    fontSize: '0.85rem',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.05em',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    transition: 'transform 0.2s'
-                  }}
-                >
+                <button key={group.id} onClick={() => handleSelectGroup(group)} style={{
+                  background: isActive ? 'linear-gradient(135deg, var(--blue), var(--violet))' : 'rgba(37, 99, 235, 0.08)',
+                  color: isActive ? '#fff' : 'var(--blue)', border: 'none', borderRadius: '12px',
+                  padding: '10px 16px', fontWeight: 700, fontSize: '0.85rem',
+                  textTransform: 'uppercase', letterSpacing: '0.05em', cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', gap: '8px', transition: 'transform 0.2s'
+                }}>
                   {group.is_my ? <LuCrown /> : <LuChartColumn />}
                   {group.name}
                   <Badge bg={isActive ? 'light' : 'secondary'} style={{ fontSize: '0.7rem' }}>
@@ -161,7 +159,7 @@ function Dashboard({ user }) {
       )}
 
       {recommendations.length > 0 && (
-        <div className="glass-card glass-card-yellow mb-4" style={{ padding: '16px 20px' }}>
+        <div className="glass-card glass-card-green mb-4" style={{ padding: '16px 20px' }}>
           <div style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: '0.85rem', letterSpacing: '0.05em', marginBottom: '8px' }}>
             💡 РЕКОМЕНДАЦИИ
           </div>
@@ -187,7 +185,8 @@ function Dashboard({ user }) {
                 </p>
               </div>
             ) : (
-              <Table responsive hover className="mb-0 ranking-table">
+              // Добавили key={refreshKey} для принудительной перерисовки таблицы
+              <Table responsive hover className="mb-0 ranking-table" key={refreshKey}>
                 <thead>
                   <tr>
                     <th className="ranking-th">МЕСТО</th>
@@ -197,26 +196,19 @@ function Dashboard({ user }) {
                 </thead>
                 <tbody>
                   {ranking.map((item, idx) => (
-                    <tr
-                      key={item.id}
-                      style={{
-                        background: item.id === user.id ? 'rgba(37, 99, 235, 0.08)' : 'transparent'
-                      }}
-                    >
+                    <tr key={item.id} style={{
+                      background: item.id === user.id ? 'rgba(37, 99, 235, 0.08)' : 'transparent'
+                    }}>
                       <td className="ranking-td">
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           {getPlaceIcon(idx)}
-                          <Badge
-                            style={{
-                              background: idx === 0 ? 'linear-gradient(135deg, #FFD700, #FFA500)' :
-                                idx === 1 ? 'linear-gradient(135deg, #C0C0C0, #808080)' :
-                                  idx === 2 ? 'linear-gradient(135deg, #CD7F32, #8B4513)' :
-                                    'linear-gradient(135deg, var(--blue), var(--violet))',
-                              padding: '6px 12px',
-                              borderRadius: '10px',
-                              fontWeight: 700
-                            }}
-                          >
+                          <Badge style={{
+                            background: idx === 0 ? 'linear-gradient(135deg, #FFD700, #FFA500)' :
+                              idx === 1 ? 'linear-gradient(135deg, #C0C0C0, #808080)' :
+                                idx === 2 ? 'linear-gradient(135deg, #CD7F32, #8B4513)' :
+                                  'linear-gradient(135deg, var(--blue), var(--violet))',
+                            padding: '6px 12px', borderRadius: '10px', fontWeight: 700
+                          }}>
                             {idx + 1}
                           </Badge>
                         </div>

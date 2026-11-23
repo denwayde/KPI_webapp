@@ -2,6 +2,7 @@ import React, { useState, useEffect, useContext } from 'react';
 import { Container, Form, Button, Row, Col } from 'react-bootstrap';
 import { ThemeContext } from '../context/ThemeContext';
 import { authService, kpiService } from '../services/api';
+import CustomModal from '../components/CustomModal';
 import {
   LuSettings,
   LuChartColumn,  // было LuBarChart3
@@ -15,6 +16,11 @@ import {
   LuLightbulb
 } from 'react-icons/lu';
 
+import {api } from '../services/api'; // <-- добавь api здесь
+
+
+
+
 function Profile({ user }) {
   const { theme, toggleTheme } = useContext(ThemeContext);
   const [kpis, setKpis] = useState([]);
@@ -23,9 +29,25 @@ function Profile({ user }) {
   const [notificationTime, setNotificationTime] = useState(user.notification_time || '09:00');
   const [notificationsEnabled, setNotificationsEnabled] = useState(user.notifications_enabled === true);
   const [loading, setLoading] = useState(true);
+  const [modal, setModal] = useState({ show: false, title: '', message: '', type: 'info' });
+  const showModal = (t, m, type) => setModal({ show: true, title: t, message: m, type });
 
   useEffect(() => {
     loadData();
+    const fetchFreshSettings = async () => {
+      try {
+        const freshUser = await authService.getMe(); // Запрашиваем актуальные данные с сервера
+        if (freshUser.notification_time) {
+          setNotificationTime(freshUser.notification_time);
+        }
+        if (freshUser.notifications_enabled !== undefined) {
+          setNotificationsEnabled(Boolean(freshUser.notifications_enabled));
+        }
+      } catch (error) {
+        console.error('Не удалось обновить настройки:', error);
+      }
+    };
+    fetchFreshSettings();
   }, []);
 
   const loadData = async () => {
@@ -46,9 +68,21 @@ function Profile({ user }) {
       setLoading(false);
     }
   };
+const VAPID_PUBLIC_KEY = 'BB4jeuc6QYdfNQHl2c5DdYdRNTMpLF_B-7NvVt8xz1-KveEBJgj4zKuZNa7dqymc3OF6vo_7Bd7UrrEE5j9pNhE'; // <-- он должен быть здесь
+  function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
 
   const handleThemeChange = async () => {
     const newTheme = theme === 'light' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-bs-theme', newTheme); // <-- ДОБАВЛЕНО
     await authService.updateTheme(newTheme);
     toggleTheme();
   };
@@ -70,17 +104,55 @@ function Profile({ user }) {
     }
   };
 
-  const handleToggleNotifications = async (enabled) => {
-    try {
-      await authService.updateNotifications(notificationTime, enabled);
-      setNotificationsEnabled(enabled);
-      if (enabled) {
-        alert(`✅ Оповещения включены на ${notificationTime}`);
-      } else {
-        alert('✅ Оповещения выключены');
+    const handleToggleNotifications = async (enabled) => {
+    if (enabled) {
+      // 1. Проверяем поддержку браузером
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+        showModal('Не поддерживается', 'Ваш браузер не поддерживает push-уведомления', 'error');
+        setNotificationsEnabled(false); // Визуально откатываем тумблер
+        return;
       }
-    } catch (error) {
-      alert('❌ Ошибка при сохранении настроек');
+
+      // 2. Запрашиваем разрешение у пользователя
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') {
+        showModal('Разрешение отклонено', 'Разрешите уведомления в настройках браузера, чтобы получать напоминания', 'warning');
+        setNotificationsEnabled(false); // Визуально откатываем тумблер
+        return;
+      }
+
+      try {
+        // 3. Оформляем подписку
+        const registration = await navigator.serviceWorker.ready;
+        const subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+        });
+
+        // 4. Сохраняем настройки времени И саму подписку на бэкенд
+        // Сначала обновляем время и флаг в таблице users
+        await authService.updateNotifications(notificationTime, true);
+        
+        // Затем сохраняем устройство в таблицу push_subscriptions
+        await api.post('/push/subscribe', subscription);
+
+        setNotificationsEnabled(true);
+        showModal('Успех', `Оповещения включены на ${notificationTime}. Вы будете получать уведомления даже при закрытом браузере!`, 'success');
+
+      } catch (error) {
+        console.error('Ошибка настройки push:', error);
+        showModal('Ошибка', 'Не удалось настроить push-уведомления. Попробуйте позже.', 'error');
+        setNotificationsEnabled(false);
+      }
+    } else {
+      // Если пользователь выключил тумблер
+      try {
+        await authService.updateNotifications(notificationTime, false);
+        setNotificationsEnabled(false);
+        showModal('Информация', 'Оповещения выключены', 'info');
+      } catch (error) {
+        showModal('Ошибка', 'Не удалось сохранить настройки', 'error');
+      }
     }
   };
 
@@ -91,9 +163,9 @@ function Profile({ user }) {
           await kpiService.saveDefault(kpi.id, defaults[kpi.id]);
         }
       }
-      alert('✅ Значения по умолчанию сохранены!');
+     showModal('Успех', 'Значения по умолчанию сохранены!', 'success');
     } catch (error) {
-      alert('❌ Ошибка при сохранении');
+      showModal('Ошибка', 'Не удалось сохранить значения', 'error');
     }
   };
 
@@ -271,6 +343,7 @@ function Profile({ user }) {
           </div>
         </Col>
       </Row>
+    <CustomModal show={modal.show} onClose={() => setModal({ ...modal, show: false })} title={modal.title} message={modal.message} type={modal.type} />
     </Container>
   );
 }

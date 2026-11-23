@@ -10,15 +10,20 @@ import groupRoutes from './routes/groups.js'; // Новый роут
 import { initDatabase } from './database/init.js';
 import { startScheduler } from './services/scheduler.js';
 import notificationRoutes from './routes/notifications.js';
+import pushRoutes from './routes/push.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-app.use(cors());
+app.use(cors({
+  origin: ['http://localhost:3000', 'https://kpitrack.ru:8443'], // Добавь localhost
+  credentials: true
+}));
 app.use(express.json());
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/push', pushRoutes);
 
 // Инициализация базы данных
 initDatabase();

@@ -73,6 +73,44 @@ router.get('/', authenticateToken, async (req, res) => {
   }
 });
 
+// PUT /api/users/settings - обновление настроек пользователя
+router.put('/settings', authenticateToken, async (req, res) => {
+  try {
+    const { notification_time, notifications_enabled, competition_mode } = req.body;
+    
+    const updates = [];
+    const params = [];
+    
+    if (notification_time !== undefined) {
+      updates.push('notification_time = ?');
+      params.push(notification_time);
+    }
+    if (notifications_enabled !== undefined) {
+      updates.push('notifications_enabled = ?');
+      params.push(notifications_enabled ? 1 : 0);
+    }
+    if (competition_mode !== undefined) {
+      updates.push('competition_mode = ?');
+      params.push(competition_mode ? 1 : 0);
+    }
+    
+    if (updates.length === 0) {
+      return res.status(400).json({ error: 'Нет данных для обновления' });
+    }
+    
+    params.push(req.user.id);
+    await db.run(
+      `UPDATE users SET ${updates.join(', ')} WHERE id = ?`,
+      params
+    );
+    
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Ошибка обновления настроек:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Создать пользователя
 router.post('/', authenticateToken, async (req, res) => {
   try {

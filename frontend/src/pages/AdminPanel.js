@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Container, Table, Button, Modal, Form, Tabs, Tab, Badge, Row, Col } from 'react-bootstrap';
 import { kpiService, userService, reportService, groupService } from '../services/api';
+import CustomModal from '../components/CustomModal';
 import {
   LuChartColumn,  // было LuBarChart3
   LuUsers,
@@ -30,6 +31,8 @@ function AdminPanel({ user }) {
   const [showReportModal, setShowReportModal] = useState(false);
   const [editingKPI, setEditingKPI] = useState(null);
   const [editingUser, setEditingUser] = useState(null);
+  const [modal, setModal] = useState({ show: false, title: '', message: '', type: 'info' });
+  const showModal = (t, m, type) => setModal({ show: true, title: t, message: m, type });
   const [kpiForm, setKpiForm] = useState({
     name: '', coefficient: 1, type: 'number', max_value: 100, end_date: '',
   });
@@ -142,7 +145,7 @@ function AdminPanel({ user }) {
       if (user.role === 'superadmin') await loadAdmins();
       loadData();
     } catch (error) {
-      alert('❌ Ошибка при сохранении KPI: ' + (error.response?.data?.error || error.message));
+      showModal('Ошибка', 'Не удалось сохранить KPI', 'error')
     }
   };
 
@@ -153,7 +156,7 @@ function AdminPanel({ user }) {
         if (user.role === 'superadmin') await loadAdmins();
         loadData();
       } catch (error) {
-        alert('❌ Ошибка при удалении');
+        showModal('Ошибка','Ошибка при удалении');
       }
     }
   };
@@ -176,7 +179,7 @@ function AdminPanel({ user }) {
       if (user.role === 'superadmin') await loadAdmins();
       loadData();
     } catch (error) {
-      alert('❌ Ошибка при сохранении пользователя: ' + (error.response?.data?.error || error.message));
+      showModal('Ошибка','Ошибка при сохранении пользователя: ' + (error.response?.data?.error || error.message));
     }
   };
 
@@ -185,16 +188,16 @@ function AdminPanel({ user }) {
     if (newPassword) {
       try {
         await userService.resetPassword(userId, newPassword);
-        alert('✅ Пароль изменен');
+        showModal('✅ Пароль изменен');
       } catch (error) {
-        alert('❌ Ошибка при смене пароля');
+        showModal('Ошибка','Ошибка при смене пароля');
       }
     }
   };
 
   const handleDownloadReport = async () => {
     if (!reportForm.start_date || !reportForm.end_date) {
-      alert('❌ Укажите обе даты');
+      showModal('Ошибка','Укажите обе даты');
       return;
     }
     try {
@@ -202,7 +205,7 @@ function AdminPanel({ user }) {
       await reportService.downloadExcel(reportForm.start_date, reportForm.end_date, groupId);
       setShowReportModal(false);
     } catch (error) {
-      alert('❌ Ошибка при скачивании отчета');
+      showModal('Ошибка','Ошибка при скачивании отчета');
     }
   };
 
@@ -214,7 +217,7 @@ function AdminPanel({ user }) {
         await kpiService.setEndDateForAll(endDate, groupId);
         loadData();
       } catch (error) {
-        alert('❌ Ошибка при установке даты');
+        showModal('Ошибка', 'Ошибка при установке даты');
       }
     }
   };

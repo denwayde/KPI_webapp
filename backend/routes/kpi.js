@@ -182,9 +182,10 @@ router.get('/groups-ranking', authenticateToken, async (req, res) => {
 });
 
 // Получить рейтинг по конкретной группе (для суперадмина)
+// Получить накопительный рейтинг по конкретной группе (для суперадмина)
 router.get('/ranking-by-group', authenticateToken, async (req, res) => {
   try {
-    const { date, group_id, is_my } = req.query;
+    const { group_id, is_my } = req.query;
     
     let query = `
       SELECT 
@@ -192,22 +193,23 @@ router.get('/ranking-by-group', authenticateToken, async (req, res) => {
         u.username,
         u.role,
         COALESCE(SUM(
-          CASE 
-            WHEN k.type = 'boolean' THEN 
-              CASE WHEN kr.completed = 1 THEN k.coefficient ELSE 0 END
-            ELSE 
-              kr.value * k.coefficient
-          END
-        ), 0) as total_score
+  CASE 
+    WHEN k.type = 'boolean' THEN 
+      -- Для boolean берем количество кликов (value) и умножаем на коэффициент
+      COALESCE(kr.value, 0) * k.coefficient
+    ELSE 
+      -- Для числовых просто умножаем значение на коэффициент
+      COALESCE(kr.value, 0) * k.coefficient
+  END
+), 0) as total_score
       FROM users u
-      LEFT JOIN kpi_records kr ON u.id = kr.user_id AND kr.date = ?
+      LEFT JOIN kpi_records kr ON u.id = kr.user_id
       LEFT JOIN kpi k ON kr.kpi_id = k.id
       WHERE u.role IN ('user', 'admin', 'manager')
     `;
-    let params = [date];
+    let params = [];
 
     if (is_my === 'true') {
-      // Рейтинг "моей группы" суперадмина — только те, кто в той же группе что и суперадмин
       query += ' AND u.group_id = (SELECT group_id FROM users WHERE id = ?)';
       params.push(req.user.id);
     } else if (group_id) {
@@ -287,18 +289,63 @@ router.get('/records', authenticateToken, async (req, res) => {
 });
 
 // Сохранить запись KPI
+// Сохранить запись KPI (с суммированием значений за один день)
+// Сохранить запись KPI (с суммированием значений за один день)
+// Сохранить запись KPI (с корректным суммированием и обновлением статуса)
+// Сохранить запись KPI (boolean всегда создает новую запись, number суммирует)
+// Сохранить записи KPI (boolean всегда добавляет новую запись, number суммирует)
+// Сохранить запись KPI (адаптировано под UNIQUE constraint в БД)
 router.post('/records', authenticateToken, async (req, res) => {
   try {
     const { kpi_id, value, completed, date } = req.body;
     
-    await db.run(
-      `INSERT OR REPLACE INTO kpi_records (user_id, kpi_id, value, completed, date)
-       VALUES (?, ?, ?, ?, ?)`,
-      [req.user.id, kpi_id, value, completed ? 1 : 0, date]
+    console.log(`💾 [SAVE RECORD] User: ${req.user.id}, KPI: ${kpi_id}, Completed: ${completed}`);
+
+    const kpi = await db.get('SELECT type, coefficient FROM kpi WHERE id = ?', [kpi_id]);
+    if (!kpi) return res.status(404).json({ error: 'KPI not found' });
+
+    // Ищем существующую запись за сегодня
+    const existing = await db.get(
+      'SELECT id, value, completed FROM kpi_records WHERE user_id = ? AND kpi_id = ? AND date = ?',
+      [req.user.id, kpi_id, date]
     );
+
+    if (kpi.type === 'boolean') {
+      if (completed === 1 || completed === true || completed === 'true') {
+        if (existing) {
+          // Если запись есть — прибавляем 1 к счетчику в поле value
+          const newCount = (parseFloat(existing.value) || 0) + 1;
+          await db.run('UPDATE kpi_records SET value = ?, completed = 1 WHERE id = ?', [newCount, existing.id]);
+          console.log(`🔄 [BOOLEAN UPDATE] Счетчик увеличен до ${newCount}`);
+        } else {
+          // Если нет — создаем новую, value=1 (первый клик)
+          await db.run(
+            `INSERT INTO kpi_records (user_id, kpi_id, value, completed, date) VALUES (?, ?, ?, ?, ?)`,
+            [req.user.id, kpi_id, 1, 1, date]
+          );
+          console.log(`➕ [BOOLEAN INSERT] Создана первая запись`);
+        }
+      } else {
+        console.log(`⏭️ [BOOLEAN SKIP] Переключение в "не выполнено" проигнорировано`);
+      }
+    } else {
+      // Числовые KPI: старая логика суммирования введенного значения
+      if (existing) {
+        const newValue = (parseFloat(existing.value) || 0) + (parseFloat(value) || 0);
+        await db.run('UPDATE kpi_records SET value = ? WHERE id = ?', [newValue, existing.id]);
+        console.log(`🔄 [NUMBER UPDATE] Новое значение: ${newValue}`);
+      } else {
+        await db.run(
+          `INSERT INTO kpi_records (user_id, kpi_id, value, completed, date) VALUES (?, ?, ?, ?, ?)`,
+          [req.user.id, kpi_id, value, 0, date]
+        );
+        console.log(`➕ [NUMBER INSERT] Значение: ${value}`);
+      }
+    }
 
     res.json({ success: true });
   } catch (error) {
+    console.error('❌ Error saving KPI record:', error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -337,29 +384,32 @@ router.post('/defaults', authenticateToken, async (req, res) => {
 });
 
 // Получить рейтинг (включая admin и manager той же группы)
+// Получить накопительный рейтинг (сумма баллов за всё время)
+// Получить накопительный рейтинг (сумма баллов за всё время)
+// Получить накопительный рейтинг (сумма баллов за всё время)
 router.get('/ranking', authenticateToken, async (req, res) => {
   try {
-    const { date, group_id } = req.query;
-    
     let query = `
       SELECT 
         u.id,
         u.username,
         u.role,
         COALESCE(SUM(
-          CASE 
-            WHEN k.type = 'boolean' THEN 
-              CASE WHEN kr.completed = 1 THEN k.coefficient ELSE 0 END
-            ELSE 
-              kr.value * k.coefficient
-          END
-        ), 0) as total_score
+  CASE 
+    WHEN k.type = 'boolean' THEN 
+      -- Для boolean берем количество кликов (value) и умножаем на коэффициент
+      COALESCE(kr.value, 0) * k.coefficient
+    ELSE 
+      -- Для числовых просто умножаем значение на коэффициент
+      COALESCE(kr.value, 0) * k.coefficient
+  END
+), 0) as total_score
       FROM users u
-      LEFT JOIN kpi_records kr ON u.id = kr.user_id AND kr.date = ?
+      LEFT JOIN kpi_records kr ON u.id = kr.user_id
       LEFT JOIN kpi k ON kr.kpi_id = k.id
       WHERE u.role IN ('user', 'admin', 'manager')
     `;
-    let params = [date];
+    let params = [];
 
     if (req.user.role === 'admin' || req.user.role === 'manager') {
       const groupId = await getOrCreateGroup(req.user.id);
@@ -373,14 +423,20 @@ router.get('/ranking', authenticateToken, async (req, res) => {
       } else {
         query += ' AND 1 = 0';
       }
-    } else if (req.user.role === 'superadmin' && group_id) {
+    } else if (req.user.role === 'superadmin' && req.query.group_id) {
       query += ' AND u.group_id = ?';
-      params.push(group_id);
+      params.push(req.query.group_id);
     }
 
     query += ' GROUP BY u.id ORDER BY total_score DESC';
 
+    console.log('📊 [RANKING QUERY]', query, 'PARAMS:', params);
+    
     const ranking = await db.all(query, params);
+    
+    // Логируем сырые данные для отладки
+    console.log('🏆 [RANKING RESULT]', JSON.stringify(ranking));
+    
     res.json(ranking);
   } catch (error) {
     console.error('❌ Error getting ranking:', error);

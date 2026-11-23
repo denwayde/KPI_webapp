@@ -15,4 +15,17 @@ root.render(
 );
 
 // ВАЖНО: Заменяем reportWebVitals() на register()
-serviceWorkerRegistration.register(); 
+// serviceWorkerRegistration.register();
+// serviceWorkerRegistration.unregister();
+window.addEventListener('load', () => {
+  if ('serviceWorker' in navigator) {
+    const swUrl = `${process.env.PUBLIC_URL}/sw.js`;
+    navigator.serviceWorker.register(swUrl)
+      .then((registration) => {
+        console.log('✅ SW зарегистрирован:', registration.scope);
+      })
+      .catch((error) => {
+        console.error('❌ SW не зарегистрирован:', error);
+      });
+  }
+}); 
