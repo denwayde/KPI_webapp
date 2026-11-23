@@ -1,5 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap');
 
+/* ===== 1. Глобальные переменные и темы ===== */
 :root {
   --blue: #2563eb;
   --blue-deep: #1e40af;
@@ -11,17 +12,20 @@
   --pink: #f43f5e;
   --green: #10b981;
   --violet: #8b5cf6;
+  
+  /* Frosted Glass Light */
   --card-bg: rgba(255, 255, 255, 0.72);
   --card-border: rgba(255, 255, 255, 0.6);
   --shadow: rgba(15, 23, 42, 0.10);
 }
 
-/* ===== ТЁМНАЯ ТЕМА ===== */
 :root[data-bs-theme="dark"] {
   --ink: #f1f5f9;
   --muted: #94a3b8;
   --paper: #1e293b;
   --bg: #0b1220;
+  
+  /* Frosted Glass Dark */
   --card-bg: rgba(30, 41, 59, 0.72);
   --card-border: rgba(255, 255, 255, 0.08);
   --shadow: rgba(0, 0, 0, 0.35);
@@ -39,502 +43,253 @@ body {
   background: var(--bg);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
-  overscroll-behavior-y: none;
   transition: background 0.3s ease, color 0.3s ease;
+  
+  /* === ОПТИМИЗАЦИЯ СКРОЛЛА === */
+  overscroll-behavior-y: none; /* Отключает "резиновый" отскок и pull-to-refresh */
+  -webkit-overflow-scrolling: touch; /* Плавный инерционный скролл на iOS */
+  overflow-x: hidden;
 }
 
-#root { min-height: 100vh; }
+#root { 
+  min-height: 100vh; 
+  min-height: 100dvh; /* dvh учитывает плавающую адресную строку в мобильных браузерах */
+}
 
-/* ===== Основная разметка ===== */
-.app-shell { min-height: 100vh; position: relative; }
+/* Легкая анимация появления без нагрузки на GPU во время скролла */
+.fade-in { animation: fadeInLight 0.3s ease-out forwards; }
+@keyframes fadeInLight {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Аппаратное ускорение для интерактивных элементов */
+.glass-card, .boolean-kpi-card, .btn-gradient, .btn-outline-gradient {
+  will-change: transform;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+/* ===== 2. Основная разметка и навигация ===== */
+.app-shell { min-height: 100dvh; position: relative; }
 
 .app-header-bg {
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  height: 240px;
+  position: fixed; top: 0; left: 0; right: 0; height: 240px;
   background: linear-gradient(160deg, var(--blue) 0%, var(--blue-deep) 100%);
-  border-radius: 0 0 32px 32px;
-  z-index: 0;
+  border-radius: 0 0 32px 32px; z-index: 0;
 }
 
 .app-content {
-  position: relative;
-  z-index: 1;
-  padding: 96px 16px 120px;
-  max-width: 1100px;
-  margin: 0 auto;
+  position: relative; z-index: 1;
+  padding: 96px 16px 120px; max-width: 1100px; margin: 0 auto;
 }
 
-/* ===== Верхняя строка ===== */
 .topbar {
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  height: 64px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 20px;
-  z-index: 50;
+  position: fixed; top: 0; left: 0; right: 0; height: 64px;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 20px; z-index: 50;
 }
 
 .topbar-brand {
-  font-weight: 900;
-  font-size: 1.3rem;
-  letter-spacing: -0.01em;
-  color: #fff !important;
-  text-decoration: none;
+  font-weight: 900; font-size: 1.3rem; letter-spacing: -0.01em;
+  color: #fff !important; text-decoration: none;
 }
 
 .topbar-right { display: flex; align-items: center; gap: 12px; }
 
 .topbar-avatar {
-  width: 38px; height: 38px;
-  border-radius: 50%;
-  background: rgba(255,255,255,0.2);
-  border: 2px solid rgba(255,255,255,0.6);
+  width: 38px; height: 38px; border-radius: 50%;
+  background: rgba(255,255,255,0.2); border: 2px solid rgba(255,255,255,0.6);
   display: flex; align-items: center; justify-content: center;
-  font-weight: 700; color: #fff;
-  cursor: pointer;
+  font-weight: 700; color: #fff; cursor: pointer;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
-.topbar-avatar:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(0,0,0,0.25);
-}
+.topbar-avatar:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,0.25); }
 
-/* ===== Frosted glass карточки ===== */
-.glass-card {
-  background: var(--card-bg);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  border: 1px solid var(--card-border);
-  border-radius: 24px;
-  box-shadow: 0 1px 2px var(--shadow), 0 10px 28px var(--shadow);
-  color: var(--ink);
-}
-
-/* ===== Кнопки ===== */
-.btn-gradient {
-  background: linear-gradient(135deg, var(--blue) 0%, var(--violet) 100%);
-  border: none;
-  border-radius: 14px;
-  color: #fff;
-  font-weight: 700;
-  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
-}
-.btn-gradient:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 28px rgba(37, 99, 235, 0.5);
-  color: #fff;
-}
-.btn-gradient:active { transform: translateY(0); }
-
-.btn-outline-gradient {
-  background: var(--paper);
-  border: 1.5px solid var(--blue);
-  border-radius: 14px;
-  color: var(--blue);
-  font-weight: 700;
-  transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
-}
-.btn-outline-gradient:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.25);
-}
-
-/* ===== Таблицы ===== */
-.table { font-size: 0.9rem; color: var(--ink); }
-.table thead th {
-  background: linear-gradient(135deg, var(--blue) 0%, var(--violet) 100%);
-  color: #fff;
-  border: none;
-  padding: 10px 12px;
-  font-weight: 700;
-  font-size: 0.85rem;
-}
-.table tbody td { padding: 10px 12px; font-size: 0.9rem; border-color: rgba(148,163,184,0.15); }
-.table tbody tr:hover { background: rgba(37, 99, 235, 0.06); }
-
-/* ===== Десктопное меню ===== */
+/* Десктопное меню */
 .desktop-nav {
-  position: fixed;
-  top: 72px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 40;
-  padding: 6px;
-  border-radius: 16px;
-  background: var(--card-bg);
-  backdrop-filter: blur(16px);
-  box-shadow: 0 8px 24px var(--shadow);
-  border: 1px solid var(--card-border);
+  position: fixed; top: 72px; left: 50%; transform: translateX(-50%);
+  z-index: 40; padding: 6px; border-radius: 16px;
+  background: var(--card-bg); backdrop-filter: blur(16px);
+  box-shadow: 0 8px 24px var(--shadow); border: 1px solid var(--card-border);
 }
 .desktop-nav-inner { display: flex; gap: 6px; }
 .desktop-nav-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 18px;
-  border-radius: 12px;
-  color: var(--muted);
-  font-weight: 700;
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  text-decoration: none;
-  transition: all 0.2s ease;
+  display: flex; align-items: center; gap: 8px; padding: 10px 18px;
+  border-radius: 12px; color: var(--muted); font-weight: 700;
+  font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em;
+  text-decoration: none; transition: all 0.2s ease;
 }
-.desktop-nav-item:hover {
-  background: rgba(37, 99, 235, 0.1);
-  color: var(--blue);
-  transform: translateY(-1px);
-}
+.desktop-nav-item:hover { background: rgba(37, 99, 235, 0.1); color: var(--blue); transform: translateY(-1px); }
 .desktop-nav-item.active {
   background: linear-gradient(135deg, var(--blue), var(--violet));
-  color: #fff;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+  color: #fff; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
 }
 
-/* ===== Нижняя навигация ===== */
+/* Нижняя навигация (Mobile Tabbar) */
 .tabbar {
-  position: fixed;
-  bottom: 0; left: 0; right: 0;
-  height: 72px;
-  background: var(--card-bg);
-  backdrop-filter: blur(20px) saturate(180%);
+  position: fixed; bottom: 0; left: 0; right: 0; height: 72px;
+  background: var(--card-bg); backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   border-top: 1px solid var(--card-border);
-  display: flex;
-  justify-content: space-around;
-  align-items: center;
-  z-index: 60;
-  padding-bottom: env(safe-area-inset-bottom);
+  display: flex; justify-content: space-around; align-items: center;
+  z-index: 60; padding-bottom: env(safe-area-inset-bottom);
   box-shadow: 0 -4px 20px var(--shadow);
 }
 .tabbar-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  color: var(--muted);
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 6px 12px;
-  border-radius: 12px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  color: var(--muted); font-size: 0.68rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.05em;
+  background: none; border: none; cursor: pointer;
+  padding: 6px 12px; border-radius: 12px;
   transition: color 0.2s, transform 0.2s;
 }
 .tabbar-item:hover { transform: translateY(-2px); }
 .tabbar-item.active { color: var(--blue); }
 .tabbar-item .tab-icon { font-size: 1.45rem; line-height: 1; display: flex; }
 
-/* ===== Уведомления ===== */
-.top-menu-dropdown {
-  position: absolute;
-  top: 64px;
-  right: 16px;
-  z-index: 100;
-  min-width: 220px;
-  box-shadow: 0 20px 50px var(--shadow);
-}
-.notif-wrap { position: relative; }
-.notif-bell {
-  position: relative;
-  background: rgba(255,255,255,0.18);
-  border: none;
-  width: 38px; height: 38px;
-  border-radius: 50%;
-  font-size: 1.1rem;
-  cursor: pointer;
-  color: #fff;
-  display: flex; align-items: center; justify-content: center;
-  transition: transform 0.2s;
-}
-.notif-bell:hover { transform: translateY(-2px); }
-.notif-badge {
-  position: absolute; top: -2px; right: -2px;
-  background: var(--pink);
-  color: #fff;
-  font-size: 0.65rem;
-  font-weight: 700;
-  min-width: 18px; height: 18px;
-  border-radius: 9px;
-  display: flex; align-items: center; justify-content: center;
-  padding: 0 4px;
-}
+/* ===== 3. Компоненты интерфейса ===== */
 
-.notif-backdrop { 
-  position: fixed; inset: 0; z-index: 90; 
-  background: rgba(15, 23, 42, 0.5);
-  backdrop-filter: blur(4px);
-}
-
-.notif-panel {
-  position: absolute;
-  top: 46px; right: 0;
-  width: 320px;
-  max-width: calc(100vw - 24px);
-  max-height: 420px;
-  overflow-y: auto;
-  background: var(--card-bg);
-  backdrop-filter: blur(20px);
-  border: 1px solid var(--card-border);
-  border-radius: 20px;
-  box-shadow: 0 20px 50px var(--shadow);
-  z-index: 95;
+/* Frosted glass карточки */
+.glass-card {
+  background: var(--card-bg); backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid var(--card-border); border-radius: 24px;
+  box-shadow: 0 1px 2px var(--shadow), 0 10px 28px var(--shadow);
   color: var(--ink);
 }
 
-.notif-head {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--card-border);
-  font-weight: 700;
-}
-.notif-head button { background: none; border: none; color: var(--blue); font-weight: 700; cursor: pointer; }
-.notif-list { padding: 8px; }
-.notif-item { padding: 10px 12px; border-radius: 12px; margin-bottom: 4px; background: rgba(37,99,235,0.08); }
-.notif-item.read { opacity: 0.55; background: transparent; }
-.notif-msg { font-size: 0.9rem; font-weight: 500; }
-.notif-time { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
-.notif-empty { padding: 24px; text-align: center; color: var(--muted); }
-
-/* ===== PWA Install Prompt (Исправлено и объединено) ===== */
-.install-prompt-panel {
-  position: fixed;
-  top: 80px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: calc(100vw - 24px);
-  max-width: 360px;
-  z-index: 1000;
-  animation: installSlide 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-@keyframes installSlide {
-  from { opacity: 0; transform: translate(-50%, -20px); }
-  to   { opacity: 1; transform: translate(-50%, 0); }
-}
-
-/* ===== Экран логина (Железобетонное центрирование) ===== */
-.login-fullscreen-wrapper {
-  position: fixed;
-  top: 0; left: 0; right: 0; bottom: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--bg);
-  padding: 20px;
-  box-sizing: border-box;
-  z-index: 99999;
-  overflow: auto;
-}
-
-.login-fullscreen-wrapper > div {
-  width: 100%;
-  max-width: 480px;
-}
-
-/* ===== Цветные плитки ===== */
+/* Цветные плитки */
 .tile { border-radius: 22px; padding: 18px; color: #fff; box-shadow: 0 12px 28px var(--shadow); }
 .tile-pink   { background: linear-gradient(150deg, #fb7185, #e11d48); }
 .tile-blue   { background: linear-gradient(150deg, #3b82f6, #1d4ed8); }
 .tile-green  { background: linear-gradient(150deg, #34d399, #059669); }
 .tile-violet { background: linear-gradient(150deg, #a78bfa, #7c3aed); }
 
-/* ===== Range ===== */
+/* Кнопки */
+.btn-gradient {
+  background: linear-gradient(135deg, var(--blue) 0%, var(--violet) 100%);
+  border: none; border-radius: 14px; color: #fff; font-weight: 700;
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  text-transform: uppercase; letter-spacing: 0.05em;
+}
+.btn-gradient:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(37, 99, 235, 0.5); color: #fff; }
+.btn-gradient:active { transform: translateY(0); }
+
+.btn-outline-gradient {
+  background: var(--paper); border: 1.5px solid var(--blue);
+  border-radius: 14px; color: var(--blue); font-weight: 700;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+  text-transform: uppercase; letter-spacing: 0.05em;
+}
+.btn-outline-gradient:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(37, 99, 235, 0.25); }
+
+/* Таблицы */
+.table { font-size: 0.9rem; color: var(--ink); }
+.table thead th {
+  background: linear-gradient(135deg, var(--blue) 0%, var(--violet) 100%);
+  color: #fff; border: none; padding: 10px 12px;
+  font-weight: 700; font-size: 0.85rem;
+}
+.table tbody td { padding: 10px 12px; font-size: 0.9rem; border-color: rgba(148,163,184,0.15); }
+.table tbody tr:hover { background: rgba(37, 99, 235, 0.06); }
+
+/* Формы и Range */
+.form-control, .form-select {
+  border-radius: 12px; border: 1.5px solid rgba(148,163,184,0.3);
+  padding: 10px 14px; font-size: 0.95rem;
+  background: var(--card-bg); color: var(--ink);
+}
+.form-control:focus, .form-select:focus {
+  border-color: var(--blue); box-shadow: 0 0 0 0.2rem rgba(37, 99, 235, 0.2);
+  background: var(--card-bg); color: var(--ink);
+}
+.form-label { color: var(--ink); }
+
 .form-range { height: 6px; }
 .form-range::-webkit-slider-thumb {
-  width: 22px; height: 22px;
-  background: #fff;
-  border: 3px solid var(--blue);
-  border-radius: 50%;
-  box-shadow: 0 2px 8px rgba(37,99,235,0.4);
-  margin-top: -8px;
+  width: 22px; height: 22px; background: #fff;
+  border: 3px solid var(--blue); border-radius: 50%;
+  box-shadow: 0 2px 8px rgba(37,99,235,0.4); margin-top: -8px;
 }
 .form-range::-webkit-slider-runnable-track {
   background: linear-gradient(90deg, var(--blue), var(--violet));
   border-radius: 10px; height: 6px;
 }
 
-/* ===== Формы ===== */
-.form-control, .form-select {
-  border-radius: 12px;
-  border: 1.5px solid rgba(148,163,184,0.3);
-  padding: 10px 14px;
-  font-size: 0.95rem;
-  background: var(--card-bg);
-  color: var(--ink);
+/* ===== 4. Специфичные компоненты ===== */
+
+/* Boolean KPI Cards (Интерактивные) */
+.boolean-kpi-card {
+  cursor: pointer; transition: all 0.3s ease; position: relative;
+  user-select: none; -webkit-tap-highlight-color: transparent;
 }
-.form-control:focus, .form-select:focus {
-  border-color: var(--blue);
-  box-shadow: 0 0 0 0.2rem rgba(37, 99, 235, 0.2);
-  background: var(--card-bg);
-  color: var(--ink);
+.boolean-kpi-card.status-not-completed {
+  background: rgba(239, 68, 68, 0.70) !important;
+  border-color: rgba(239, 68, 68, 0.85) !important;
 }
-.form-label { color: var(--ink); }
-
-/* ===== Цветные frosted glass карточки ===== */
-.glass-card-red { background: rgba(254, 202, 202, 0.75); border-color: rgba(254, 202, 202, 0.6); }
-.glass-card-green { background: rgba(167, 243, 208, 0.75); border-color: rgba(167, 243, 208, 0.6); }
-.glass-card-blue { background: rgba(191, 219, 254, 0.75); border-color: rgba(191, 219, 254, 0.6); }
-
-:root[data-bs-theme="dark"] .glass-card-red { background: rgba(220, 38, 38, 0.35); border-color: rgba(220, 38, 38, 0.4); }
-:root[data-bs-theme="dark"] .glass-card-green { background: rgba(16, 185, 129, 0.35); border-color: rgba(16, 185, 129, 0.4); }
-:root[data-bs-theme="dark"] .glass-card-blue { background: rgba(59, 130, 246, 0.35); border-color: rgba(59, 130, 246, 0.4); }
-
-/* ===== Uppercase правила ===== */
-.btn-gradient,
-.btn-outline-gradient,
-.desktop-nav-item,
-.tabbar-item,
-.notif-head button {
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+.boolean-kpi-card.status-completed {
+  background: rgba(16, 185, 129, 0.70) !important;
+  border-color: rgba(16, 185, 129, 0.85) !important;
 }
+.boolean-kpi-card:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12); }
+.boolean-kpi-card:active { transform: scale(0.98); }
 
-/* Имена пользователей НЕ uppercase */
-.ranking-username,
-.topbar-brand,
-.notif-msg {
-  text-transform: none;
-  letter-spacing: normal;
+.boolean-kpi-card .d-flex.align-items-center > div:first-child {
+  background: rgba(255, 255, 255, 0.25) !important; color: #fff !important;
 }
+.boolean-kpi-card .d-flex.align-items-center small { color: rgba(255, 255, 255, 0.9) !important; }
+.boolean-kpi-card .d-flex.align-items-center h5 { color: #fff !important; }
 
-/* ===== Адаптив ===== */
-@media (max-width: 768px) {
-  .notif-panel {
-    position: fixed;
-    top: 64px;
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
-    width: calc(100vw - 24px);
-    max-width: 360px;
-  }
-  
-  .install-prompt-panel {
-    top: 50%;
-    transform: translate(-50%, -50%);
-  }
+.boolean-status-text {
+  font-weight: 600; text-transform: uppercase; font-size: 0.8rem;
+  letter-spacing: 0.04em; margin-top: 16px; color: #fff !important;
 }
+.boolean-status-text .text-completed,
+.boolean-status-text .text-not-completed { color: #fff !important; font-weight: 700; }
 
-@media (min-width: 992px) {
-  .tabbar { display: none !important; }
-  .app-content { padding-top: 140px !important; padding-bottom: 40px !important; }
+/* Кликабельное значение KPI */
+.value-display {
+  display: flex; align-items: center; gap: 8px; cursor: pointer;
+  margin-bottom: 8px; user-select: none; -webkit-tap-highlight-color: transparent;
 }
+.value-label { font-weight: 600; text-transform: uppercase; font-size: 0.85rem; letter-spacing: 0.04em; color: var(--muted); }
+.value-number { font-size: 1.6rem; font-weight: 800; color: var(--blue); line-height: 1; transition: color 0.2s; }
+.value-edit-icon { color: var(--muted); opacity: 0.5; transition: opacity 0.2s; }
+.value-display:hover .value-number { text-decoration: underline; }
+.value-display:hover .value-edit-icon { opacity: 1; }
 
-@media (max-width: 991px) {
-  .desktop-nav { display: none !important; }
-  .app-content { padding-top: 80px !important; padding-bottom: 90px !important; }
-  .topbar { height: 56px; }
-  .app-header-bg { height: 160px; }
+.value-input {
+  font-size: 1.3rem; font-weight: 700; color: var(--blue); width: 100%;
+  padding: 8px 12px; border-radius: 10px; border: 2px solid var(--blue);
+  background: rgba(37, 99, 235, 0.06); margin-bottom: 8px;
 }
+.value-input:focus { outline: none; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2); }
 
-@media (max-width: 480px) {
-  .app-content { padding: 88px 12px 110px; }
-  .table { font-size: 0.8rem; }
-  .table thead th, .table tbody td { padding: 8px 8px; font-size: 0.78rem; }
-  
-  .login-fullscreen-wrapper { padding: 12px; }
-  .login-fullscreen-wrapper > div { max-width: 100%; }
-}
-
-@keyframes popIn {
-  from { opacity: 0; transform: translate(-50%, -45%) scale(0.95); }
-  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-}
-
-/* ===== PWA Install Card ===== */
-.pwa-install-card {
-  position: relative;
-  padding: 20px;
-  animation: slideDown 0.35s ease-out;
-}
-
+/* PWA Install Card */
+.pwa-install-card { position: relative; padding: 20px; animation: slideDown 0.35s ease-out; }
 .pwa-close-btn {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  background: none;
-  border: none;
-  color: var(--muted);
-  cursor: pointer;
-  padding: 4px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  position: absolute; top: 12px; right: 12px; background: none; border: none;
+  color: var(--muted); cursor: pointer; padding: 4px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
 }
-.pwa-close-btn:hover {
-  background: rgba(148, 163, 184, 0.15);
-}
-
-/* Заголовок: иконка + текст в строку */
-.pwa-card-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
+.pwa-close-btn:hover { background: rgba(148, 163, 184, 0.15); }
+.pwa-card-header { display: flex; align-items: center; gap: 12px; }
 .pwa-icon-wrap {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.25);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  flex-shrink: 0;
+  width: 48px; height: 48px; border-radius: 12px; background: rgba(255, 255, 255, 0.25);
+  display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0;
 }
-
-/* Инструкция: иконка + текст в строку, кнопка под текстом */
 .pwa-instruction {
-  margin-top: 16px;
-  padding: 14px;
-  background: rgba(37, 99, 235, 0.10);
-  border-radius: 12px;
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
+  margin-top: 16px; padding: 14px; background: rgba(37, 99, 235, 0.10);
+  border-radius: 12px; display: flex; gap: 10px; align-items: flex-start;
 }
+@keyframes slideDown { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: translateY(0); } }
 
-@keyframes slideDown {
-  from { opacity: 0; transform: translateY(-16px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@media (max-width: 768px) {
-  .role-badge {
-    display: none !important;
-  }
-}
-
-@media (max-width: 768px) {
-  .table {
-    font-size: 0.75rem;
-  }
-  .table thead th,
-  .table tbody td {
-    padding: 6px 6px;
-    font-size: 0.72rem;
-  }
-  
-  /* Скрываем менее важные колонки на мобильных */
-  .table thead th:nth-child(n+4),
-  .table tbody td:nth-child(n+4) {
-    display: none;
-  }
-}
-
-/* ===== Custom Modal Styles ===== */
+/* Custom Modal */
 .custom-modal-backdrop {
-  position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); z-index: 2000;
+  position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(4px); z-index: 2000;
 }
 .custom-modal-content {
   position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
@@ -551,216 +306,117 @@ body {
   to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 }
 
-/* ===== PWA Install Card ===== */
-.pwa-install-card { position: relative; padding: 20px; animation: slideDown 0.35s ease-out; }
-.pwa-close-btn {
-  position: absolute; top: 12px; right: 12px; background: none; border: none;
-  color: var(--muted); cursor: pointer; padding: 4px; border-radius: 50%;
+/* Notifications Panel */
+.notif-wrap { position: relative; }
+.notif-bell {
+  position: relative; background: rgba(255,255,255,0.18); border: none;
+  width: 38px; height: 38px; border-radius: 50%; font-size: 1.1rem;
+  cursor: pointer; color: #fff; display: flex; align-items: center; justify-content: center;
+  transition: transform 0.2s;
 }
-.pwa-close-btn:hover { background: rgba(148, 163, 184, 0.15); }
-.pwa-icon-wrap {
-  width: 48px; height: 48px; border-radius: 12px; background: rgba(255,255,255,0.2);
-  display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0;
+.notif-bell:hover { transform: translateY(-2px); }
+.notif-badge {
+  position: absolute; top: -2px; right: -2px; background: var(--pink);
+  color: #fff; font-size: 0.65rem; font-weight: 700;
+  min-width: 18px; height: 18px; border-radius: 9px;
+  display: flex; align-items: center; justify-content: center; padding: 0 4px;
 }
-@keyframes slideDown { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: translateY(0); } }
+.notif-backdrop { position: fixed; inset: 0; z-index: 90; background: rgba(15, 23, 42, 0.5); backdrop-filter: blur(4px); }
+.notif-panel {
+  position: absolute; top: 46px; right: 0; width: 320px;
+  max-width: calc(100vw - 24px); max-height: 420px; overflow-y: auto;
+  background: var(--card-bg); backdrop-filter: blur(20px);
+  border: 1px solid var(--card-border); border-radius: 20px;
+  box-shadow: 0 20px 50px var(--shadow); z-index: 95; color: var(--ink);
+}
+.notif-head {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 14px 16px; border-bottom: 1px solid var(--card-border); font-weight: 700;
+}
+.notif-head button { background: none; border: none; color: var(--blue); font-weight: 700; cursor: pointer; }
+.notif-list { padding: 8px; }
+.notif-item { padding: 10px 12px; border-radius: 12px; margin-bottom: 4px; background: rgba(37,99,235,0.08); }
+.notif-item.read { opacity: 0.55; background: transparent; }
+.notif-msg { font-size: 0.9rem; font-weight: 500; text-transform: none; letter-spacing: normal; }
+.notif-time { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+.notif-empty { padding: 24px; text-align: center; color: var(--muted); }
 
-/* ===== Mobile Adaptations ===== */
+/* Login Screen */
+.login-fullscreen-wrapper {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg); padding: 20px; box-sizing: border-box;
+  z-index: 99999; overflow: auto;
+}
+.login-fullscreen-wrapper > div { width: 100%; max-width: 480px; }
+
+/* ===== 5. Адаптивность и медиа-запросы ===== */
+
+/* Общие правила текста */
+.btn-gradient, .btn-outline-gradient, .desktop-nav-item, .tabbar-item, .notif-head button {
+  text-transform: uppercase; letter-spacing: 0.05em;
+}
+.ranking-username, .topbar-brand, .notif-msg {
+  text-transform: none; letter-spacing: normal;
+}
+
+/* Мобильная адаптация (< 992px) */
+@media (max-width: 991px) {
+  .desktop-nav { display: none !important; }
+  .app-content { padding-top: 80px !important; padding-bottom: 90px !important; }
+  .topbar { height: 56px; }
+  .app-header-bg { height: 160px; }
+}
+
+/* Планшеты и десктоп (> 992px) */
+@media (min-width: 992px) {
+  .tabbar { display: none !important; }
+  .app-content { padding-top: 140px !important; padding-bottom: 40px !important; }
+}
+
+/* Маленькие мобильные (< 768px) */
 @media (max-width: 768px) {
-  /* Скрываем бейджи ролей на мобильных */
   .role-badge { display: none !important; }
   
-  /* Адаптация таблиц в админке: уменьшаем шрифт и отступы */
   .table { font-size: 0.75rem; }
   .table thead th, .table tbody td { padding: 8px 6px; font-size: 0.72rem; }
-  
-  /* Скрываем менее важные колонки в таблицах на очень маленьких экранах */
   .table-responsive thead th:nth-child(n+4),
-  .table-responsive tbody td:nth-child(n+4) {
-    display: none;
+  .table-responsive tbody td:nth-child(n+4) { display: none; }
+  
+  .notif-panel {
+    position: fixed; top: 64px; left: 50%; right: auto;
+    transform: translateX(-50%); width: calc(100vw - 24px); max-width: 360px;
   }
+  
+  .install-prompt-panel { top: 50%; transform: translate(-50%, -50%); }
+  
+  .boolean-kpi-card .d-flex.align-items-center { flex-wrap: wrap; }
+  .status-label { margin-top: 8px; margin-left: 60px; }
 }
 
-/* Гарантируем, что жёлтый цвет больше не используется */
+/* Очень маленькие экраны (< 480px) */
+@media (max-width: 480px) {
+  .app-content { padding: 88px 12px 110px; }
+  .login-fullscreen-wrapper { padding: 12px; }
+  .login-fullscreen-wrapper > div { max-width: 100%; }
+}
+
+/* Предпочтение уменьшенной анимации (для слабых устройств) */
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+/* Замена желтого цвета на синий (Legacy fix) */
 .glass-card-yellow {
-  background: rgba(59, 130, 246, 0.15) !important; /* Заменяем на мягкий синий */
+  background: rgba(59, 130, 246, 0.15) !important;
   border-color: rgba(59, 130, 246, 0.3) !important;
 }
-/* ===== Boolean KPI Cards ===== */
-.boolean-card {
-  padding: 16px;
-  border-radius: 16px;
-  margin-top: 12px;
-  display: flex;
-  align-items: center;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-}
 
-.boolean-card.not-completed {
-  background: rgba(239, 68, 68, 0.15);
-  border: 2px solid rgba(239, 68, 68, 0.3);
-  color: var(--ink);
-}
+/* Цветные frosted glass карточки */
+.glass-card-red { background: rgba(254, 202, 202, 0.75); border-color: rgba(254, 202, 202, 0.6); }
+.glass-card-green { background: rgba(167, 243, 208, 0.75); border-color: rgba(167, 243, 208, 0.6); }
+.glass-card-blue { background: rgba(191, 219, 254, 0.75); border-color: rgba(191, 219, 254, 0.6); }
 
-.boolean-card.completed {
-  background: rgba(16, 185, 129, 0.15);
-  border: 2px solid rgba(16, 185, 129, 0.3);
-  color: var(--ink);
-}
-
-.boolean-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-}
-
-.boolean-card:active {
-  transform: scale(0.98);
-}
-
-.status-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.2rem;
-  color: #fff;
-}
-
-.status-icon.not-completed {
-  background: linear-gradient(135deg, #ef4444, #dc2626);
-}
-
-.status-icon.completed {
-  background: linear-gradient(135deg, #10b981, #059669);
-}
-
-/* ===== Boolean KPI Cards ===== */
-.boolean-kpi-card {
-  cursor: pointer;
-  transition: all 0.3s ease;
-  position: relative;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.boolean-kpi-card.status-not-completed {
-  background: rgba(239, 68, 68, 0.70) !important;
-  border-color: rgba(239, 68, 68, 0.85) !important;
-}
-
-.boolean-kpi-card.status-completed {
-  background: rgba(16, 185, 129, 0.70) !important;
-  border-color: rgba(16, 185, 129, 0.85) !important;
-}
-
-.boolean-kpi-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-}
-
-.boolean-kpi-card:active {
-  transform: scale(0.98);
-}
-
-/* Иконка внутри boolean-карточки — белая с полупрозрачным фоном */
-.boolean-kpi-card .d-flex.align-items-center > div:first-child {
-  background: rgba(255, 255, 255, 0.25) !important;
-  color: #fff !important;
-}
-
-/* Текст "КОЭФФИЦИЕНТ" — белый */
-.boolean-kpi-card .d-flex.align-items-center small {
-  color: rgba(255, 255, 255, 0.9) !important;
-}
-
-/* Заголовок карточки — белый */
-.boolean-kpi-card .d-flex.align-items-center h5 {
-  color: #fff !important;
-}
-
-/* Статус-текст — белый */
-.boolean-status-text {
-  font-weight: 600;
-  text-transform: uppercase;
-  font-size: 0.8rem;
-  letter-spacing: 0.04em;
-  margin-top: 16px;
-  color: #fff !important;
-}
-
-.boolean-status-text .text-completed,
-.boolean-status-text .text-not-completed {
-  color: #fff !important;
-  font-weight: 700;
-}
-
-/* На мобильных — индикатор под заголовком, а не справа */
-@media (max-width: 576px) {
-  .boolean-kpi-card .d-flex.align-items-center {
-    flex-wrap: wrap;
-  }
-  .status-label {
-    margin-top: 8px;
-    margin-left: 60px;
-  }
-}
-
-/* ===== Кликабельное значение KPI ===== */
-.value-display {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  margin-bottom: 8px;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.value-label {
-  font-weight: 600;
-  text-transform: uppercase;
-  font-size: 0.85rem;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-}
-
-.value-number {
-  font-size: 1.6rem;
-  font-weight: 800;
-  color: var(--blue);
-  line-height: 1;
-  transition: color 0.2s;
-}
-
-.value-edit-icon {
-  color: var(--muted);
-  opacity: 0.5;
-  transition: opacity 0.2s;
-}
-
-.value-display:hover .value-number {
-  text-decoration: underline;
-}
-
-.value-display:hover .value-edit-icon {
-  opacity: 1;
-}
-
-.value-input {
-  font-size: 1.3rem;
-  font-weight: 700;
-  color: var(--blue);
-  width: 100%;
-  padding: 8px 12px;
-  border-radius: 10px;
-  border: 2px solid var(--blue);
-  background: rgba(37, 99, 235, 0.06);
-  margin-bottom: 8px;
-}
-
-.value-input:focus {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
-}
+:root[data-bs-theme="dark"] .glass-card-red { background: rgba(220, 38, 38, 0.35); border-color: rgba(220, 38, 38, 0.4); }
+:root[data-bs-theme="dark"] .glass-card-green { background: rgba(16, 185, 129, 0.35); border-color: rgba(16, 185, 129, 0.4); }
+:root[data-bs-theme="dark"] .glass-card-blue { background: rgba(59, 130, 246, 0.35); border-color: rgba(59, 130, 246, 0.4); }
