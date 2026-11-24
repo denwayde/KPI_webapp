@@ -160,6 +160,10 @@ export const userService = {
   update: async (id, user) => {
     await api.put(`/users/${id}`, user);
   },
+  // ДОБАВЛЕНО: Метод удаления пользователя для кнопки в модалке
+  delete: async (id) => {
+    await api.delete(`/users/${id}`);
+  },
   resetPassword: async (id, newPassword) => {
     await api.put(`/users/${id}/reset-password`, { newPassword });
   },
@@ -188,9 +192,5 @@ export const reportService = {
 // ==========================================
 // 6. ЭКСПОРТ УНИВЕРСАЛЬНОГО API
 // ==========================================
-// Мы экспортируем сам инстанс axios. 
-// Он уже имеет методы .get, .post, .put, .delete и все настроенные перехватчики.
-// Это полностью заменяет собой громоздкий customApi на fetch.
-
 export { api };
 export default api;

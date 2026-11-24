@@ -422,6 +422,63 @@ body {
 }
 @keyframes slideDown { from { opacity: 0; } to { opacity: 1; } }
 
+
+/* Стеклянная модалка */
+.modal-glass .modal-content {
+  background: var(--card-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid var(--card-border);
+  border-radius: 20px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.5), 0 24px 60px -12px rgba(15, 23, 42, 0.45);
+  overflow: hidden;
+}
+.modal-glass .modal-header,
+.modal-glass .modal-footer { border-color: var(--card-border); background: transparent; }
+.modal-glass .modal-title { color: var(--ink); }
+:root[data-bs-theme="dark"] .modal-glass .btn-close { filter: invert(1); opacity: 0.6; }
+
+/* Футер */
+.modal-footer-custom { display: flex; flex-direction: column; gap: 14px; padding: 16px 20px 20px !important; }
+.modal-actions-primary { display: flex; gap: 10px; width: 100%; }
+.modal-actions-primary > * { flex: 1 1 0; margin: 0 !important; }
+
+.btn-modal-save {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 11px 16px; white-space: nowrap;
+}
+.btn-modal-ghost {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 11px 16px; white-space: nowrap; border-radius: 14px;
+  border: 1.5px solid var(--card-border); background: transparent; color: var(--muted);
+  font-weight: 700; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em;
+  text-decoration: none; transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+.btn-modal-ghost:hover {
+  color: var(--ink); border-color: var(--blue);
+  background: rgba(37, 99, 235, 0.06); text-decoration: none;
+}
+.btn-modal-danger {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  width: 100%; padding: 9px 16px; border-radius: 12px;
+  border: 1px dashed rgba(239, 68, 68, 0.35); background: transparent; color: #ef4444;
+  font-weight: 600; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em;
+  text-decoration: none; opacity: 0.85;
+  transition: opacity 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+.btn-modal-danger:hover {
+  opacity: 1; background: rgba(239, 68, 68, 0.08);
+  border-color: rgba(239, 68, 68, 0.55); border-style: solid;
+  text-decoration: none; color: #ef4444;
+}
+
+@media (max-width: 400px) {
+  .modal-actions-primary { flex-direction: column; }
+}
+
+
+
+
 /* Custom Modal — стекло на ::before, transform только у прозрачного контейнера */
 .custom-modal-backdrop {
   position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6);

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Container, Table, Button, Modal, Form, Tabs, Tab, Badge, Row, Col } from 'react-bootstrap';
+import { Container, Table, Button, Modal, Form, Tabs, Tab, Badge } from 'react-bootstrap';
 import { kpiService, userService, reportService, groupService } from '../services/api';
 import CustomModal from '../components/CustomModal';
 import {
@@ -14,7 +14,6 @@ import {
   LuTrash2,
   LuKey,
   LuDownload,
-  LuSettings,
 } from 'react-icons/lu';
 
 const STORAGE_KEY = 'adminPanel_selectedAdmin';
@@ -33,7 +32,7 @@ function AdminPanel({ user }) {
   const [editingUser, setEditingUser] = useState(null);
   const [modal, setModal] = useState({ show: false, title: '', message: '', type: 'info' });
   const showModal = (t, m, type) => setModal({ show: true, title: t, message: m, type });
-  
+
   const [kpiForm, setKpiForm] = useState({
     name: '', coefficient: 1, type: 'number', max_value: 100, end_date: '',
   });
@@ -44,24 +43,17 @@ function AdminPanel({ user }) {
     start_date: '', end_date: '',
   });
 
-  // Refs для отслеживания времени последнего тапа по каждой строке
   const lastTapTimeKPI = useRef({});
   const lastTapTimeUser = useRef({});
 
-  // Универсальная функция обработки двойного действия (исправленная)
   const handleDoubleAction = (id, action, tapMapRef) => {
-    // Защита от undefined/null
     if (!tapMapRef?.current) return;
-
     const now = Date.now();
     const lastTap = tapMapRef.current[id] || 0;
-    
-    // Если интервал между кликами меньше 350мс - это двойной клик
     if (lastTap > 0 && (now - lastTap) < 350) {
-      action(); // Открываем модалку
-      tapMapRef.current[id] = 0; // Сбрасываем, чтобы тройной клик не сработал
+      action();
+      tapMapRef.current[id] = 0;
     } else {
-      // Первый клик - просто запоминаем время
       tapMapRef.current[id] = now;
     }
   };
@@ -206,6 +198,16 @@ function AdminPanel({ user }) {
     }
   };
 
+  const handleDeleteUser = async (id) => {
+    try {
+      await userService.delete(id);
+      if (user.role === 'superadmin') await loadAdmins();
+      loadData();
+    } catch (err) {
+      showModal('Ошибка', 'Не удалось удалить пользователя');
+    }
+  };
+
   const handleResetPassword = async (userId) => {
     const newPassword = prompt('Введите новый пароль:');
     if (newPassword) {
@@ -245,7 +247,6 @@ function AdminPanel({ user }) {
     }
   };
 
-  // Функция открытия модалки редактирования KPI
   const openEditKPIModal = (kpi) => {
     setEditingKPI(kpi);
     setKpiForm({
@@ -258,7 +259,6 @@ function AdminPanel({ user }) {
     setShowKPIModal(true);
   };
 
-  // Функция открытия модалки редактирования пользователя
   const openEditUserModal = (u) => {
     setEditingUser(u);
     setUserForm({
@@ -298,6 +298,19 @@ function AdminPanel({ user }) {
     }
     return tabs;
   };
+
+  const rowTapStyle = {
+    cursor: 'pointer',
+    userSelect: 'none',
+    WebkitTapHighlightColor: 'transparent',
+    touchAction: 'manipulation',
+  };
+
+  const labelStyle = { textTransform: 'uppercase', fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.05em' };
+  const titleStyle = { textTransform: 'uppercase', fontSize: '1rem', fontWeight: 700, letterSpacing: '0.05em' };
+
+  const canManage = user.role === 'superadmin' || user.role === 'admin';
+  const canManageUsers = canManage || user.role === 'manager';
 
   return (
     <Container className="fade-in">
@@ -356,7 +369,7 @@ function AdminPanel({ user }) {
                       <LuPlus style={{ marginRight: '6px' }} />
                       СОЗДАТЬ KPI
                     </Button>
-                    {(user.role === 'superadmin' || user.role === 'admin') && (
+                    {canManage && (
                       <Button className="btn-outline-gradient" onClick={handleSetEndDateForAll}>
                         <LuCalendar style={{ marginRight: '6px' }} />
                         УСТАНОВИТЬ ДАТУ ОКОНЧАНИЯ
@@ -381,15 +394,10 @@ function AdminPanel({ user }) {
                       </thead>
                       <tbody>
                         {kpis.map(kpi => (
-                          <tr 
+                          <tr
                             key={kpi.id}
                             onClick={() => handleDoubleAction(kpi.id, () => openEditKPIModal(kpi), lastTapTimeKPI)}
-                            style={{ 
-                              cursor: 'pointer', 
-                              userSelect: 'none',
-                              WebkitTapHighlightColor: 'transparent',
-                              touchAction: 'manipulation'
-                            }}
+                            style={rowTapStyle}
                           >
                             <td style={{ fontWeight: 500 }}>{kpi.name}</td>
                             <td>{kpi.coefficient}</td>
@@ -403,7 +411,7 @@ function AdminPanel({ user }) {
                               >
                                 <LuPencil />
                               </Button>
-                              {(user.role === 'superadmin' || user.role === 'admin') && (
+                              {canManage && (
                                 <Button
                                   size="sm"
                                   variant="danger"
@@ -424,7 +432,7 @@ function AdminPanel({ user }) {
 
               {tab.key === 'users' && (
                 <>
-                  {(user.role === 'superadmin' || user.role === 'admin' || user.role === 'manager') && (
+                  {canManageUsers && (
                     <Button
                       className="btn-gradient mb-4"
                       onClick={() => {
@@ -454,15 +462,10 @@ function AdminPanel({ user }) {
                       </thead>
                       <tbody>
                         {users.map(u => (
-                          <tr 
+                          <tr
                             key={u.id}
                             onClick={() => handleDoubleAction(u.id, () => openEditUserModal(u), lastTapTimeUser)}
-                            style={{ 
-                              cursor: 'pointer', 
-                              userSelect: 'none',
-                              WebkitTapHighlightColor: 'transparent',
-                              touchAction: 'manipulation'
-                            }}
+                            style={rowTapStyle}
                           >
                             <td style={{ fontWeight: 500 }}>{u.username}</td>
                             <td>
@@ -470,7 +473,7 @@ function AdminPanel({ user }) {
                             </td>
                             <td>{u.created_at ? new Date(u.created_at).toLocaleDateString('ru-RU') : '-'}</td>
                             <td onClick={(e) => e.stopPropagation()}>
-                              {(user.role === 'superadmin' || user.role === 'admin' || user.role === 'manager') && (
+                              {canManageUsers && (
                                 <>
                                   <Button
                                     size="sm"
@@ -529,21 +532,26 @@ function AdminPanel({ user }) {
         </Tabs>
       </div>
 
-      {/* KPI Modal */}
-      <Modal show={showKPIModal} onHide={() => {
-        setShowKPIModal(false);
-        setEditingKPI(null);
-        setKpiForm({ name: '', coefficient: 1, type: 'number', max_value: 100, end_date: '' });
-      }}>
+      {/* ===== KPI Modal ===== */}
+      <Modal
+        show={showKPIModal}
+        onHide={() => {
+          setShowKPIModal(false);
+          setEditingKPI(null);
+          setKpiForm({ name: '', coefficient: 1, type: 'number', max_value: 100, end_date: '' });
+        }}
+        dialogClassName="modal-glass"
+        centered
+      >
         <Modal.Header closeButton>
-          <Modal.Title style={{ textTransform: 'uppercase', fontSize: '1rem', fontWeight: 700, letterSpacing: '0.05em' }}>
+          <Modal.Title style={titleStyle}>
             {editingKPI ? 'РЕДАКТИРОВАТЬ' : 'СОЗДАТЬ'} KPI
           </Modal.Title>
         </Modal.Header>
         <Modal.Body>
           <Form>
             <Form.Group className="mb-3">
-              <Form.Label style={{ textTransform: 'uppercase', fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.05em' }}>НАЗВАНИЕ</Form.Label>
+              <Form.Label style={labelStyle}>НАЗВАНИЕ</Form.Label>
               <Form.Control
                 type="text"
                 value={kpiForm.name}
@@ -551,7 +559,7 @@ function AdminPanel({ user }) {
               />
             </Form.Group>
             <Form.Group className="mb-3">
-              <Form.Label style={{ textTransform: 'uppercase', fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.05em' }}>КОЭФФИЦИЕНТ</Form.Label>
+              <Form.Label style={labelStyle}>КОЭФФИЦИЕНТ</Form.Label>
               <Form.Control
                 type="number"
                 step="0.1"
@@ -560,7 +568,7 @@ function AdminPanel({ user }) {
               />
             </Form.Group>
             <Form.Group className="mb-3">
-              <Form.Label style={{ textTransform: 'uppercase', fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.05em' }}>ТИП</Form.Label>
+              <Form.Label style={labelStyle}>ТИП</Form.Label>
               <Form.Select
                 value={kpiForm.type}
                 onChange={(e) => setKpiForm({ ...kpiForm, type: e.target.value })}
@@ -571,7 +579,7 @@ function AdminPanel({ user }) {
             </Form.Group>
             {kpiForm.type === 'number' && (
               <Form.Group className="mb-3">
-                <Form.Label style={{ textTransform: 'uppercase', fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.05em' }}>МАКСИМАЛЬНОЕ ЗНАЧЕНИЕ</Form.Label>
+                <Form.Label style={labelStyle}>МАКСИМАЛЬНОЕ ЗНАЧЕНИЕ</Form.Label>
                 <Form.Control
                   type="number"
                   value={kpiForm.max_value}
@@ -582,7 +590,7 @@ function AdminPanel({ user }) {
             <Form.Group className="mb-3">
               <Form.Check
                 type="checkbox"
-                label={<span style={{ textTransform: 'uppercase', fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.05em' }}>УСТАНОВИТЬ ДАТУ ОКОНЧАНИЯ</span>}
+                label={<span style={labelStyle}>УСТАНОВИТЬ ДАТУ ОКОНЧАНИЯ</span>}
                 checked={!!kpiForm.end_date}
                 onChange={(e) => setKpiForm({
                   ...kpiForm,
@@ -600,31 +608,59 @@ function AdminPanel({ user }) {
             </Form.Group>
           </Form>
         </Modal.Body>
-        <Modal.Footer>
-          <Button variant="secondary" onClick={() => { setShowKPIModal(false); setEditingKPI(null); }}>
-            ОТМЕНА
-          </Button>
-          <Button className="btn-gradient" onClick={handleSaveKPI}>
-            СОХРАНИТЬ
-          </Button>
+        <Modal.Footer className="modal-footer-custom">
+          <div className="modal-actions-primary">
+            <Button
+              variant="link"
+              className="btn-modal-ghost"
+              onClick={() => { setShowKPIModal(false); setEditingKPI(null); }}
+            >
+              ОТМЕНА
+            </Button>
+            <Button className="btn-gradient btn-modal-save" onClick={handleSaveKPI}>
+              СОХРАНИТЬ
+            </Button>
+          </div>
+
+          {editingKPI && canManage && (
+            <Button
+              variant="link"
+              className="btn-modal-danger"
+              onClick={() => {
+                if (window.confirm(`Удалить KPI "${editingKPI.name}"?`)) {
+                  handleDeleteKPI(editingKPI.id);
+                  setShowKPIModal(false);
+                  setEditingKPI(null);
+                }
+              }}
+            >
+              <LuTrash2 size={15} />
+              УДАЛИТЬ KPI
+            </Button>
+          )}
         </Modal.Footer>
       </Modal>
 
-      {/* User Modal */}
-      <Modal show={showUserModal} onHide={() => {
-        setShowUserModal(false);
-        setEditingUser(null);
-        setUserForm({ username: '', password: '', role: 'user', group_id: null });
-      }}>
+      {/* ===== User Modal ===== */}
+      <Modal
+        show={showUserModal}
+        onHide={() => {
+          setShowUserModal(false);
+          setEditingUser(null);
+          setUserForm({ username: '', password: '', role: 'user', group_id: null });
+        }}
+        dialogClassName="modal-glass"
+        centered
+      >
         <Modal.Header closeButton>
-          <Modal.Title style={{ textTransform: 'uppercase', fontSize: '1rem', fontWeight: 700, letterSpacing: '0.05em' }}>
+          <Modal.Title style={titleStyle}>
             {editingUser ? 'РЕДАКТИРОВАТЬ' : 'СОЗДАТЬ'} ПОЛЬЗОВАТЕЛЯ
           </Modal.Title>
         </Modal.Header>
         <Modal.Body>
           <Form>
             <Form.Group className="mb-3">
-              <Form.Label style={{ textTransform: 'uppercase', fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.05em' }}>ЛОГИН</Form.Label>
+              <Form.Label style={labelStyle}>ЛОГИН</Form.Label>
               <Form.Control
                 type="text"
                 value={userForm.username}
@@ -633,7 +669,7 @@ function AdminPanel({ user }) {
             </Form.Group>
             {!editingUser && (
               <Form.Group className="mb-3">
-                <Form.Label style={{ textTransform: 'uppercase', fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.05em' }}>ПАРОЛЬ</Form.Label>
+                <Form.Label style={labelStyle}>ПАРОЛЬ</Form.Label>
                 <Form.Control
                   type="password"
                   value={userForm.password}
@@ -642,7 +678,7 @@ function AdminPanel({ user }) {
               </Form.Group>
             )}
             <Form.Group className="mb-3">
-              <Form.Label style={{ textTransform: 'uppercase', fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.05em' }}>РОЛЬ</Form.Label>
+              <Form.Label style={labelStyle}>РОЛЬ</Form.Label>
               <Form.Select
                 value={userForm.role}
                 onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}
@@ -654,27 +690,53 @@ function AdminPanel({ user }) {
             </Form.Group>
           </Form>
         </Modal.Body>
-        <Modal.Footer>
-          <Button variant="secondary" onClick={() => { setShowUserModal(false); setEditingUser(null); }}>
-            ОТМЕНА
-          </Button>
-          <Button className="btn-gradient" onClick={handleSaveUser}>
-            СОХРАНИТЬ
-          </Button>
+        <Modal.Footer className="modal-footer-custom">
+          <div className="modal-actions-primary">
+            <Button
+              variant="link"
+              className="btn-modal-ghost"
+              onClick={() => { setShowUserModal(false); setEditingUser(null); }}
+            >
+              ОТМЕНА
+            </Button>
+            <Button className="btn-gradient btn-modal-save" onClick={handleSaveUser}>
+              СОХРАНИТЬ
+            </Button>
+          </div>
+
+          {editingUser && canManage && (
+            <Button
+              variant="link"
+              className="btn-modal-danger"
+              onClick={() => {
+                if (window.confirm(`Удалить пользователя "${editingUser.username}"?`)) {
+                  handleDeleteUser(editingUser.id);
+                  setShowUserModal(false);
+                  setEditingUser(null);
+                }
+              }}
+            >
+              <LuTrash2 size={15} />
+              УДАЛИТЬ ПОЛЬЗОВАТЕЛЯ
+            </Button>
+          )}
         </Modal.Footer>
       </Modal>
 
-      {/* Report Modal */}
-      <Modal show={showReportModal} onHide={() => setShowReportModal(false)}>
+      {/* ===== Report Modal ===== */}
+      <Modal
+        show={showReportModal}
+        onHide={() => setShowReportModal(false)}
+        dialogClassName="modal-glass"
+        centered
+      >
         <Modal.Header closeButton>
-          <Modal.Title style={{ textTransform: 'uppercase', fontSize: '1rem', fontWeight: 700, letterSpacing: '0.05em' }}>
-            СКАЧАТЬ ОТЧЁТ
-          </Modal.Title>
+          <Modal.Title style={titleStyle}>СКАЧАТЬ ОТЧЁТ</Modal.Title>
         </Modal.Header>
         <Modal.Body>
           <Form>
             <Form.Group className="mb-3">
-              <Form.Label style={{ textTransform: 'uppercase', fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.05em' }}>ДАТА НАЧАЛА</Form.Label>
+              <Form.Label style={labelStyle}>ДАТА НАЧАЛА</Form.Label>
               <Form.Control
                 type="date"
                 value={reportForm.start_date}
@@ -682,7 +744,7 @@ function AdminPanel({ user }) {
               />
             </Form.Group>
             <Form.Group className="mb-3">
-              <Form.Label style={{ textTransform: 'uppercase', fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.05em' }}>ДАТА ОКОНЧАНИЯ</Form.Label>
+              <Form.Label style={labelStyle}>ДАТА ОКОНЧАНИЯ</Form.Label>
               <Form.Control
                 type="date"
                 value={reportForm.end_date}
@@ -691,23 +753,25 @@ function AdminPanel({ user }) {
             </Form.Group>
           </Form>
         </Modal.Body>
-        <Modal.Footer>
-          <Button variant="secondary" onClick={() => setShowReportModal(false)}>
-            ОТМЕНА
-          </Button>
-          <Button className="btn-gradient" onClick={handleDownloadReport}>
-            СКАЧАТЬ
-          </Button>
+        <Modal.Footer className="modal-footer-custom">
+          <div className="modal-actions-primary">
+            <Button variant="link" className="btn-modal-ghost" onClick={() => setShowReportModal(false)}>
+              ОТМЕНА
+            </Button>
+            <Button className="btn-gradient btn-modal-save" onClick={handleDownloadReport}>
+              СКАЧАТЬ
+            </Button>
+          </div>
         </Modal.Footer>
       </Modal>
-      
+
       {/* Custom Modal for alerts */}
-      <CustomModal 
-        show={modal.show} 
-        onClose={() => setModal({ ...modal, show: false })} 
-        title={modal.title} 
-        message={modal.message} 
-        type={modal.type} 
+      <CustomModal
+        show={modal.show}
+        onClose={() => setModal({ ...modal, show: false })}
+        title={modal.title}
+        message={modal.message}
+        type={modal.type}
       />
     </Container>
   );

@@ -24,7 +24,6 @@ async function getOrCreateAdminGroup(adminId) {
 }
 
 // Получить всех пользователей
-// Получить всех пользователей
 router.get('/', authenticateToken, async (req, res) => {
   try {
     if (!['superadmin', 'admin', 'manager'].includes(req.user.role)) {
@@ -204,6 +203,59 @@ router.put('/:id', authenticateToken, async (req, res) => {
 
     res.json({ success: true });
   } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ==========================================
+// НОВЫЙ РОУТ: Удаление пользователя
+// ==========================================
+router.delete('/:id', authenticateToken, async (req, res) => {
+  try {
+    // Только superadmin и admin могут удалять пользователей
+    if (!['superadmin', 'admin'].includes(req.user.role)) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const userIdToDelete = parseInt(req.params.id);
+
+    // Защита от удаления самого себя
+    if (userIdToDelete === req.user.id) {
+      return res.status(400).json({ error: 'Нельзя удалить самого себя' });
+    }
+
+    // Проверка существования пользователя
+    const userExists = await db.get('SELECT id, role FROM users WHERE id = ?', [userIdToDelete]);
+    if (!userExists) {
+      return res.status(404).json({ error: 'Пользователь не найден' });
+    }
+
+    // Админ не может удалить другого админа или суперадмина
+    if (req.user.role === 'admin' && ['admin', 'superadmin'].includes(userExists.role)) {
+      return res.status(403).json({ error: 'Администратор не может удалять других администраторов' });
+    }
+
+    // Каскадное удаление связанных данных (чтобы не было ошибок внешних ключей или мусора)
+    // 1. Удаляем записи KPI пользователя
+    await db.run('DELETE FROM kpi_records WHERE user_id = ?', [userIdToDelete]);
+    
+    // 2. Удаляем настройки KPI по умолчанию
+    await db.run('DELETE FROM user_kpi_defaults WHERE user_id = ?', [userIdToDelete]);
+    
+    // 3. Удаляем подписки на push-уведомления
+    await db.run('DELETE FROM push_subscriptions WHERE user_id = ?', [userIdToDelete]);
+    
+    // 4. Удаляем уведомления
+    await db.run('DELETE FROM notifications WHERE user_id = ?', [userIdToDelete]);
+
+    // 5. Удаляем самого пользователя
+    await db.run('DELETE FROM users WHERE id = ?', [userIdToDelete]);
+
+    console.log(`✅ Пользователь ID ${userIdToDelete} успешно удален пользователем ${req.user.username}`);
+    res.json({ success: true, message: 'Пользователь успешно удален' });
+
+  } catch (error) {
+    console.error('❌ Ошибка удаления пользователя:', error);
     res.status(500).json({ error: error.message });
   }
 });
