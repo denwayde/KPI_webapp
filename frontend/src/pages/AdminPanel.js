@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Container, Table, Button, Modal, Form, Tabs, Tab, Badge, Row, Col } from 'react-bootstrap';
 import { kpiService, userService, reportService, groupService } from '../services/api';
 import CustomModal from '../components/CustomModal';
 import {
-  LuChartColumn,  // было LuBarChart3
+  LuChartColumn,
   LuUsers,
   LuFileText,
   LuCrown,
@@ -33,6 +33,7 @@ function AdminPanel({ user }) {
   const [editingUser, setEditingUser] = useState(null);
   const [modal, setModal] = useState({ show: false, title: '', message: '', type: 'info' });
   const showModal = (t, m, type) => setModal({ show: true, title: t, message: m, type });
+  
   const [kpiForm, setKpiForm] = useState({
     name: '', coefficient: 1, type: 'number', max_value: 100, end_date: '',
   });
@@ -42,6 +43,28 @@ function AdminPanel({ user }) {
   const [reportForm, setReportForm] = useState({
     start_date: '', end_date: '',
   });
+
+  // Refs для отслеживания времени последнего тапа по каждой строке
+  const lastTapTimeKPI = useRef({});
+  const lastTapTimeUser = useRef({});
+
+  // Универсальная функция обработки двойного действия (исправленная)
+  const handleDoubleAction = (id, action, tapMapRef) => {
+    // Защита от undefined/null
+    if (!tapMapRef?.current) return;
+
+    const now = Date.now();
+    const lastTap = tapMapRef.current[id] || 0;
+    
+    // Если интервал между кликами меньше 350мс - это двойной клик
+    if (lastTap > 0 && (now - lastTap) < 350) {
+      action(); // Открываем модалку
+      tapMapRef.current[id] = 0; // Сбрасываем, чтобы тройной клик не сработал
+    } else {
+      // Первый клик - просто запоминаем время
+      tapMapRef.current[id] = now;
+    }
+  };
 
   const loadAdmins = async () => {
     try {
@@ -145,7 +168,7 @@ function AdminPanel({ user }) {
       if (user.role === 'superadmin') await loadAdmins();
       loadData();
     } catch (error) {
-      showModal('Ошибка', 'Не удалось сохранить KPI', 'error')
+      showModal('Ошибка', 'Не удалось сохранить KPI', 'error');
     }
   };
 
@@ -156,7 +179,7 @@ function AdminPanel({ user }) {
         if (user.role === 'superadmin') await loadAdmins();
         loadData();
       } catch (error) {
-        showModal('Ошибка','Ошибка при удалении');
+        showModal('Ошибка', 'Ошибка при удалении');
       }
     }
   };
@@ -179,7 +202,7 @@ function AdminPanel({ user }) {
       if (user.role === 'superadmin') await loadAdmins();
       loadData();
     } catch (error) {
-      showModal('Ошибка','Ошибка при сохранении пользователя: ' + (error.response?.data?.error || error.message));
+      showModal('Ошибка', 'Ошибка при сохранении пользователя: ' + (error.response?.data?.error || error.message));
     }
   };
 
@@ -190,14 +213,14 @@ function AdminPanel({ user }) {
         await userService.resetPassword(userId, newPassword);
         showModal('✅ Пароль изменен');
       } catch (error) {
-        showModal('Ошибка','Ошибка при смене пароля');
+        showModal('Ошибка', 'Ошибка при смене пароля');
       }
     }
   };
 
   const handleDownloadReport = async () => {
     if (!reportForm.start_date || !reportForm.end_date) {
-      showModal('Ошибка','Укажите обе даты');
+      showModal('Ошибка', 'Укажите обе даты');
       return;
     }
     try {
@@ -205,7 +228,7 @@ function AdminPanel({ user }) {
       await reportService.downloadExcel(reportForm.start_date, reportForm.end_date, groupId);
       setShowReportModal(false);
     } catch (error) {
-      showModal('Ошибка','Ошибка при скачивании отчета');
+      showModal('Ошибка', 'Ошибка при скачивании отчета');
     }
   };
 
@@ -220,6 +243,31 @@ function AdminPanel({ user }) {
         showModal('Ошибка', 'Ошибка при установке даты');
       }
     }
+  };
+
+  // Функция открытия модалки редактирования KPI
+  const openEditKPIModal = (kpi) => {
+    setEditingKPI(kpi);
+    setKpiForm({
+      name: kpi.name,
+      coefficient: kpi.coefficient,
+      type: kpi.type,
+      max_value: kpi.max_value || 100,
+      end_date: kpi.end_date || '',
+    });
+    setShowKPIModal(true);
+  };
+
+  // Функция открытия модалки редактирования пользователя
+  const openEditUserModal = (u) => {
+    setEditingUser(u);
+    setUserForm({
+      username: u.username,
+      password: '',
+      role: u.role,
+      group_id: u.group_id,
+    });
+    setShowUserModal(true);
   };
 
   const getAvailableRoles = () => {
@@ -333,26 +381,25 @@ function AdminPanel({ user }) {
                       </thead>
                       <tbody>
                         {kpis.map(kpi => (
-                          <tr key={kpi.id}>
+                          <tr 
+                            key={kpi.id}
+                            onClick={() => handleDoubleAction(kpi.id, () => openEditKPIModal(kpi), lastTapTimeKPI)}
+                            style={{ 
+                              cursor: 'pointer', 
+                              userSelect: 'none',
+                              WebkitTapHighlightColor: 'transparent',
+                              touchAction: 'manipulation'
+                            }}
+                          >
                             <td style={{ fontWeight: 500 }}>{kpi.name}</td>
                             <td>{kpi.coefficient}</td>
                             <td>{kpi.type === 'number' ? '📊 ЧИСЛО' : '✓ ДА/НЕТ'}</td>
                             <td>{kpi.end_date || 'Не указана'}</td>
-                            <td>
+                            <td onClick={(e) => e.stopPropagation()}>
                               <Button
                                 size="sm"
                                 className="btn-outline-gradient me-2"
-                                onClick={() => {
-                                  setEditingKPI(kpi);
-                                  setKpiForm({
-                                    name: kpi.name,
-                                    coefficient: kpi.coefficient,
-                                    type: kpi.type,
-                                    max_value: kpi.max_value || 100,
-                                    end_date: kpi.end_date || '',
-                                  });
-                                  setShowKPIModal(true);
-                                }}
+                                onClick={() => openEditKPIModal(kpi)}
                               >
                                 <LuPencil />
                               </Button>
@@ -407,28 +454,28 @@ function AdminPanel({ user }) {
                       </thead>
                       <tbody>
                         {users.map(u => (
-                          <tr key={u.id}>
+                          <tr 
+                            key={u.id}
+                            onClick={() => handleDoubleAction(u.id, () => openEditUserModal(u), lastTapTimeUser)}
+                            style={{ 
+                              cursor: 'pointer', 
+                              userSelect: 'none',
+                              WebkitTapHighlightColor: 'transparent',
+                              touchAction: 'manipulation'
+                            }}
+                          >
                             <td style={{ fontWeight: 500 }}>{u.username}</td>
                             <td>
                               <Badge className="badge-gradient">{u.role.toUpperCase()}</Badge>
                             </td>
                             <td>{u.created_at ? new Date(u.created_at).toLocaleDateString('ru-RU') : '-'}</td>
-                            <td>
+                            <td onClick={(e) => e.stopPropagation()}>
                               {(user.role === 'superadmin' || user.role === 'admin' || user.role === 'manager') && (
                                 <>
                                   <Button
                                     size="sm"
                                     className="btn-outline-gradient me-2"
-                                    onClick={() => {
-                                      setEditingUser(u);
-                                      setUserForm({
-                                        username: u.username,
-                                        password: '',
-                                        role: u.role,
-                                        group_id: u.group_id,
-                                      });
-                                      setShowUserModal(true);
-                                    }}
+                                    onClick={() => openEditUserModal(u)}
                                   >
                                     <LuChartColumn />
                                   </Button>
@@ -653,6 +700,15 @@ function AdminPanel({ user }) {
           </Button>
         </Modal.Footer>
       </Modal>
+      
+      {/* Custom Modal for alerts */}
+      <CustomModal 
+        show={modal.show} 
+        onClose={() => setModal({ ...modal, show: false })} 
+        title={modal.title} 
+        message={modal.message} 
+        type={modal.type} 
+      />
     </Container>
   );
 }

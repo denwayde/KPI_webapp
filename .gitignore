@@ -12,3 +12,5 @@ dist/
 
 # Системные файлы
 .DS_Store
+
+backend/database/db.sqlite
