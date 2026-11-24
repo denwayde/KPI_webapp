@@ -25,10 +25,19 @@ function Navbar({ user, onLogout }) {
   useEffect(() => {
     if (user) {
       loadNotifications();
-      const interval = setInterval(loadNotifications, 60000); // каждую минуту
+      const interval = setInterval(loadNotifications, 60000);
       return () => clearInterval(interval);
     }
   }, [user]);
+
+  // Escape закрывает любые оверлеи
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') { setNotifOpen(false); setMenuOpen(false); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const loadNotifications = async () => {
     try {
@@ -62,18 +71,34 @@ function Navbar({ user, onLogout }) {
 
   const initials = user.username.slice(0, 1).toUpperCase();
 
+  // Топбар поднимается над backdrop, когда открыт любой оверлей
+  const overlayOpen = notifOpen || menuOpen;
+
   return (
     <>
-      <div className="app-header-bg" />
 
-      <div className="topbar">
-        <Link to="/" className="topbar-brand">KPI System</Link>
+  <div className="app-header-bg" aria-hidden="true"></div>
+      <div className={`topbar ${overlayOpen ? 'topbar--overlay-open' : ''}`}>
+        <Link className="topbar-brand" to="/">
+          <span className="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <rect x="1.5" y="8"  width="3" height="6.5" rx="1" fill="currentColor" opacity="0.55"/>
+              <rect x="6.5" y="4"  width="3" height="10.5" rx="1" fill="currentColor" opacity="0.8"/>
+              <rect x="11.5" y="1" width="3" height="13.5" rx="1" fill="currentColor"/>
+            </svg>
+          </span>
+          <span className="brand-word">KPI<span className="brand-accent">TRACK</span></span>
+        </Link>
         <div className="topbar-right">
-          {/* Кнопка уведомлений */}
+          {/* Уведомления */}
           <div className="notif-wrap">
-            <button 
-              className="notif-bell" 
-              onClick={(e) => { e.stopPropagation(); setNotifOpen(o => !o); }} 
+            <button
+              className="notif-bell"
+              onClick={(e) => {
+                e.stopPropagation();
+                setMenuOpen(false);
+                setNotifOpen(o => !o);
+              }}
               aria-label="Уведомления"
               type="button"
             >
@@ -82,60 +107,74 @@ function Navbar({ user, onLogout }) {
             </button>
 
             {notifOpen && (
-              <>
-                <div className="notif-backdrop" onClick={() => setNotifOpen(false)} />
-                <div className="notif-panel">
-                  <div className="notif-head">
-                    <span>УВЕДОМЛЕНИЯ</span>
-                    <button onClick={markAllRead}>ПРОЧИТАТЬ ВСЕ</button>
-                  </div>
-                  <div className="notif-list">
-                    {notifications.length === 0 && <div className="notif-empty">Пока пусто</div>}
-                    {notifications.map(n => (
-                      <div key={n.id} className={`notif-item ${n.is_read ? 'read' : ''}`}>
-                        <div className="notif-msg">{n.message}</div>
-                        <div className="notif-time">{new Date(n.created_at).toLocaleString('ru-RU')}</div>
-                      </div>
-                    ))}
-                  </div>
+              <div className="notif-panel">
+                <div className="notif-head">
+                  <span>УВЕДОМЛЕНИЯ</span>
+                  <button onClick={markAllRead}>ПРОЧИТАТЬ ВСЕ</button>
                 </div>
-              </>
+                <div className="notif-list">
+                  {notifications.length === 0 && <div className="notif-empty">Пока пусто</div>}
+                  {notifications.map(n => (
+                    <div key={n.id} className={`notif-item ${n.is_read ? 'read' : ''}`}>
+                      <div className="notif-msg">{n.message}</div>
+                      <div className="notif-time">{new Date(n.created_at).toLocaleString('ru-RU')}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
 
-          <button className="topbar-avatar" onClick={() => setMenuOpen(o => !o)} aria-label="Меню пользователя">
-            {initials}
-          </button>
-        </div>
+          {/* Аватар + дропдаун в общем relative-контейнере */}
+          <div className="avatar-wrap">
+            <button
+              className="topbar-avatar"
+              onClick={(e) => {
+                e.stopPropagation();
+                setNotifOpen(false);
+                setMenuOpen(o => !o);
+              }}
+              aria-label="Меню пользователя"
+              type="button"
+            >
+              {initials}
+            </button>
 
-        {menuOpen && (
-          <>
-            <div className="notif-backdrop" onClick={() => setMenuOpen(false)} />
-            <div className="top-menu-dropdown glass-card" style={{ padding: '8px' }}>
-              <div style={{ padding: '12px 14px', borderBottom: '1px solid var(--card-border)' }}>
-                <div style={{ fontWeight: 700 }}>{user.username}</div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{user.role}</div>
+            {menuOpen && (
+              <div className="top-menu-dropdown glass-card">
+                <div className="top-menu-head">
+                  <div className="top-menu-name">{user.username}</div>
+                  <div className="top-menu-role">{user.role}</div>
+                </div>
+                <button
+                  className="top-menu-item"
+                  type="button"
+                  onClick={() => { toggleTheme(); setMenuOpen(false); }}
+                >
+                  <span className="tab-icon">{theme === 'light' ? <LuMoon /> : <LuSun />}</span>
+                  <span>ТЕМА</span>
+                </button>
+                <button
+                  className="top-menu-item top-menu-item--danger"
+                  type="button"
+                  onClick={() => { setMenuOpen(false); onLogout(); }}
+                >
+                  <span className="tab-icon"><LuLogOut /></span>
+                  <span>ВЫЙТИ</span>
+                </button>
               </div>
-              <button
-                className="tabbar-item"
-                style={{ width: '100%', textAlign: 'left', flexDirection: 'row', padding: '10px 14px' }}
-                onClick={() => { toggleTheme(); setMenuOpen(false); }}
-              >
-                <span className="tab-icon">{theme === 'light' ? <LuMoon /> : <LuSun />}</span>
-                <span>ТЕМА</span>
-              </button>
-              <button
-                className="tabbar-item"
-                style={{ width: '100%', textAlign: 'left', flexDirection: 'row', padding: '10px 14px', color: 'var(--pink)' }}
-                onClick={() => { setMenuOpen(false); onLogout(); }}
-              >
-                <span className="tab-icon"><LuLogOut /></span>
-                <span>ВЫЙТИ</span>
-              </button>
-            </div>
-          </>
-        )}
+            )}
+          </div>
+        </div>
       </div>
+
+      {/* ОДИН общий backdrop для обоих оверлеев — ВНЕ topbar */}
+      {overlayOpen && (
+        <div
+          className="notif-backdrop"
+          onClick={() => { setNotifOpen(false); setMenuOpen(false); }}
+        ></div>
+      )}
 
       <div className="desktop-nav">
         <div className="desktop-nav-inner">

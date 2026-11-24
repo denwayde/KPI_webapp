@@ -220,7 +220,7 @@ function KPIInput({ user }) {
 })}
       </Row>
 
-      <div className="d-flex gap-3 justify-content-center mt-4 mb-5 flex-wrap">
+      <div className="d-flex gap-3 justify-content-center mt-4 mb-5 flex-wrap kpi-actions">
         <Button
           variant="outline-gradient"
           className="btn-outline-gradient"
@@ -237,7 +237,7 @@ function KPIInput({ user }) {
           style={{ padding: '14px 48px', fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '8px' }}
         >
           <LuSave />
-          СОХРАНИТЬ KPI
+          ОТПРАВИТЬ
         </Button>
       </div>
        <CustomModal show={modal.show} onClose={() => setModal({ ...modal, show: false })} title={modal.title} message={modal.message} type={modal.type} />
