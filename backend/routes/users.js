@@ -6,15 +6,20 @@ import { authenticateToken } from '../middleware/auth.js';
 const router = express.Router();
 
 async function getOrCreateAdminGroup(adminId) {
-  const admin = await db.get('SELECT group_id FROM users WHERE id = ?', [adminId]);
+  const admin = await db.get('SELECT group_id, role, username FROM users WHERE id = ?', [adminId]);
   
   if (admin && admin.group_id) {
     return admin.group_id;
   }
 
+  // Для суперадмина группа называется по его логину, для остальных — "Группа админа {id}"
+  const groupName = admin?.role === 'superadmin'
+    ? `Группа ${admin.username}`
+    : `Группа админа ${adminId}`;
+
   const groupResult = await db.run(
     'INSERT INTO groups (name, admin_id) VALUES (?, ?)',
-    [`Группа админа ${adminId}`, adminId]
+    [groupName, adminId]
   );
   
   const newGroupId = groupResult.lastID;
@@ -133,29 +138,35 @@ router.post('/', authenticateToken, async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     let targetGroupId = group_id;
-    
-    // Если суперадмин создает user — создаем для него новую группу
-    if (role === 'user' && req.user.role === 'superadmin') {
-      const groupResult = await db.run(
-        'INSERT INTO groups (name, admin_id) VALUES (?, NULL)',
-        [`Группа ${username}`]
-      );
-      targetGroupId = groupResult.lastID;
+    let newAdminGroupId = null;
+
+    if (req.user.role === 'superadmin') {
+      if (role === 'admin') {
+        // Суперадмин создает админа — для него создается собственная новая группа
+        const groupResult = await db.run(
+          'INSERT INTO groups (name, admin_id) VALUES (?, NULL)',
+          [`Группа ${username}`]
+        );
+        newAdminGroupId = groupResult.lastID;
+        targetGroupId = newAdminGroupId;
+      } else {
+        // Суперадмин создает user/manager:
+        // - если в запросе указана группа — пользователь попадает именно в нее;
+        // - если группа не указана (создает "у себя") — в СВОЮ группу суперадмина.
+        // Автоматическое создание отдельных групп "Группа {username}" больше не происходит.
+        if (!targetGroupId) {
+          targetGroupId = await getOrCreateAdminGroup(req.user.id);
+        } else {
+          const existingGroup = await db.get('SELECT id FROM groups WHERE id = ?', [targetGroupId]);
+          if (!existingGroup) {
+            targetGroupId = await getOrCreateAdminGroup(req.user.id);
+          }
+        }
+      }
     }
     // Если админ создает пользователя — в свою группу
     else if (req.user.role === 'admin') {
       targetGroupId = await getOrCreateAdminGroup(req.user.id);
-    }
-
-    // Если суперадмин создает админа — создаем для него новую группу
-    let newAdminGroupId = null;
-    if (role === 'admin' && req.user.role === 'superadmin') {
-      const groupResult = await db.run(
-        'INSERT INTO groups (name, admin_id) VALUES (?, NULL)',
-        [`Группа ${username}`]
-      );
-      newAdminGroupId = groupResult.lastID;
-      targetGroupId = newAdminGroupId;
     }
 
     const result = await db.run(

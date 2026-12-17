@@ -89,6 +89,44 @@ router.put('/competition-mode', authenticateToken, async (req, res) => {
   }
 });
 
+// Смена собственного пароля (пользователь меняет пароль, выданный администратором)
+router.put('/change-password', authenticateToken, async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: 'Введите текущий и новый пароль' });
+    }
+
+    if (String(newPassword).length < 4) {
+      return res.status(400).json({ error: 'Новый пароль должен содержать минимум 4 символа' });
+    }
+
+    if (String(newPassword) === String(currentPassword)) {
+      return res.status(400).json({ error: 'Новый пароль совпадает с текущим' });
+    }
+
+    const user = await db.get('SELECT id, password FROM users WHERE id = ?', [req.user.id]);
+    if (!user) {
+      return res.status(404).json({ error: 'Пользователь не найден' });
+    }
+
+    const validPassword = await bcrypt.compare(currentPassword, user.password);
+    if (!validPassword) {
+      return res.status(401).json({ error: 'Текущий пароль указан неверно' });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    await db.run('UPDATE users SET password = ? WHERE id = ?', [hashedPassword, req.user.id]);
+
+    console.log(`🔑 Пользователь ${req.user.username} изменил свой пароль`);
+    res.json({ success: true, message: 'Пароль успешно изменён' });
+  } catch (error) {
+    console.error('❌ Ошибка смены пароля:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Обновить настройки оповещений (для текущего пользователя)
 router.put('/notifications', authenticateToken, async (req, res) => {
   try {
