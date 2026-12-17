@@ -6,7 +6,7 @@ const router = express.Router();
 
 // Вспомогательная функция: получить или создать группу
 async function getOrCreateGroup(userId) {
-  const user = await db.get('SELECT group_id, role FROM users WHERE id = ?', [userId]);
+  const user = await db.get('SELECT group_id, role, username FROM users WHERE id = ?', [userId]);
   
   if (!user) throw new Error('User not found');
   
@@ -14,10 +14,14 @@ async function getOrCreateGroup(userId) {
     return user.group_id;
   }
 
-  // Создаём новую группу
+  // Создаём новую группу (привязанную к создателю)
+  const groupName = user.role === 'superadmin'
+    ? `Группа ${user.username}`
+    : `Группа пользователя ${userId}`;
+
   const groupResult = await db.run(
     'INSERT INTO groups (name, admin_id) VALUES (?, ?)',
-    [`Группа пользователя ${userId}`, userId]
+    [groupName, userId]
   );
   
   const newGroupId = groupResult.lastID;
@@ -92,6 +96,12 @@ router.post('/', authenticateToken, async (req, res) => {
       targetGroupId = await getOrCreateGroup(req.user.id);
     } else if (req.user.role === 'user') {
       return res.status(403).json({ error: 'Users cannot create KPI' });
+    } else if (req.user.role === 'superadmin') {
+      // Суперадмин создает KPI "у себя" — привязываем к СВОЕЙ группе,
+      // чтобы пользователи его группы видели этот KPI (а не group_id = NULL)
+      if (!targetGroupId) {
+        targetGroupId = await getOrCreateGroup(req.user.id);
+      }
     }
 
     const result = await db.run(
@@ -148,8 +158,9 @@ router.get('/groups-ranking', authenticateToken, async (req, res) => {
         (SELECT COUNT(*) FROM users WHERE group_id = g.id) as user_count
       FROM groups g
       LEFT JOIN users u ON g.admin_id = u.id
+      WHERE g.id != COALESCE((SELECT group_id FROM users WHERE id = ?), -1)
       ORDER BY g.name
-    `);
+    `, [req.user.id]);
 
     // Добавим "Моя группа" для суперадмина
     const myGroupKPIs = await db.all(
@@ -205,7 +216,7 @@ router.get('/ranking-by-group', authenticateToken, async (req, res) => {
       FROM users u
       LEFT JOIN kpi_records kr ON u.id = kr.user_id
       LEFT JOIN kpi k ON kr.kpi_id = k.id
-      WHERE u.role IN ('user', 'admin', 'manager')
+      WHERE u.role IN ('user', 'admin', 'manager', 'superadmin')
     `;
     let params = [];
 
@@ -407,7 +418,7 @@ router.get('/ranking', authenticateToken, async (req, res) => {
       FROM users u
       LEFT JOIN kpi_records kr ON u.id = kr.user_id
       LEFT JOIN kpi k ON kr.kpi_id = k.id
-      WHERE u.role IN ('user', 'admin', 'manager')
+      WHERE u.role IN ('user', 'admin', 'manager', 'superadmin')
     `;
     let params = [];
 

@@ -151,16 +151,18 @@ router.post('/', authenticateToken, async (req, res) => {
         targetGroupId = newAdminGroupId;
       } else {
         // Суперадмин создает user/manager:
-        // - если в запросе указана группа — пользователь попадает именно в нее;
-        // - если группа не указана (создает "у себя") — в СВОЮ группу суперадмина.
-        // Автоматическое создание отдельных групп "Группа {username}" больше не происходит.
-        if (!targetGroupId) {
-          targetGroupId = await getOrCreateAdminGroup(req.user.id);
-        } else {
+        // - если указана существующая группа — пользователь попадает именно в нее;
+        // - если группа не указана (создает "у себя") — в СВОЮ группу суперадмина,
+        //   чтобы он видел суперадмина и KPI его группы.
+        // Фантомные группы "Группа {username}" больше не создаются.
+        if (targetGroupId) {
           const existingGroup = await db.get('SELECT id FROM groups WHERE id = ?', [targetGroupId]);
           if (!existingGroup) {
-            targetGroupId = await getOrCreateAdminGroup(req.user.id);
+            targetGroupId = null;
           }
+        }
+        if (!targetGroupId) {
+          targetGroupId = await getOrCreateAdminGroup(req.user.id);
         }
       }
     }
