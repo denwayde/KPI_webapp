@@ -60,6 +60,10 @@ export const authService = {
   },
   updateNotifications: async (notification_time, notifications_enabled) => {
     await api.put('/auth/notifications', { notification_time, notifications_enabled });
+  },
+  changePassword: async (currentPassword, newPassword) => {
+    const response = await api.put('/auth/change-password', { currentPassword, newPassword });
+    return response.data;
   }
 };
 
